@@ -1,78 +1,155 @@
-<ion-header>
-  <ion-toolbar>
-    <ion-title>{{ turno()?.bus?.codigo ?? 'Turno' }}</ion-title>
+<ion-header class="ion-no-border">
+  <ion-toolbar class="bm-toolbar">
+    <div class="header-content">
+      <div class="bus-ident">
+        <span class="bus-badge">{{ turno()?.bus?.codigo ?? 'BUS' }}</span>
+        <span class="bus-linea">{{ turno()?.bus?.linea || 'Sin línea asignada' }}</span>
+      </div>
+      <div class="turno-pill">
+        <span class="dot-live"></span>
+        EN RUTA
+      </div>
+    </div>
   </ion-toolbar>
 </ion-header>
 
-<ion-content>
+<ion-content class="bm-content">
   <div class="contenedor">
-    <!-- Tarjeta principal del odómetro -->
-    <section class="odo" aria-live="polite">
-      <div class="top-odo">
-        <span class="gps" [class]="odo.estado()">
-          <span class="punto"></span>{{ textoGps[odo.estado()] }}
+    <!-- Tarjeta principal tipo tablero de cabina -->
+    <section class="odo-card" aria-live="polite">
+      <div class="odo-top">
+        <span class="gps-chip" [class]="odo.estado()">
+          <span class="gps-dot"></span>
+          {{ textoGps[odo.estado()] }}
         </span>
       </div>
 
-      <p class="linea">{{ turno()?.bus?.linea }}</p>
-      <p class="km">{{ odo.kmTurno() | number: '1.1-1' }} <small>km</small></p>
-      <p class="sub">medidos por GPS en este turno</p>
+      <div class="odo-display">
+        <span class="km-valor">{{ odo.kmTurno() | number: '1.1-1' }}</span>
+        <span class="km-unidad">km</span>
+      </div>
+      <p class="odo-sub">Recorrido medido por GPS en este turno</p>
 
       @if (odo.ultimaCoord(); as c) {
-        <p class="coords">GPS: {{ c.lat | number: '1.4-4' }}, {{ c.lng | number: '1.4-4' }}</p>
+        <div class="coords-pill">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+            <circle cx="12" cy="11" r="2.2"/>
+          </svg>
+          <span>{{ c.lat | number: '1.4-4' }}, {{ c.lng | number: '1.4-4' }}</span>
+        </div>
       }
 
       @if (odo.sinConexion()) {
-        <p class="aviso">Sin internet. Los km se guardan en el celular y se envían solos cuando vuelva la señal.</p>
+        <div class="offline-banner">
+          Sin conexión — los km se guardan en el celular y se enviarán al recuperar señal.
+        </div>
       }
 
-      <div class="acciones-odo">
-        @if (odo.estado() === 'sin-permiso' || odo.estado() === 'error') {
-          <button type="button" class="sim" (click)="odo.reintentarGps()">Reintentar activar GPS</button>
-        }
-        @if (simulador) {
-          <button type="button" class="sim" (click)="odo.simular(0.25)">+ Simular 250 m (pruebas)</button>
+      @if (odo.estado() === 'sin-permiso' || odo.estado() === 'error' || simulador) {
+        <div class="odo-acciones">
+          @if (odo.estado() === 'sin-permiso' || odo.estado() === 'error') {
+            <button type="button" class="btn-chip" (click)="odo.reintentarGps()">
+              Reintentar GPS
+            </button>
+          }
+          @if (simulador) {
+            <button type="button" class="btn-chip sim" (click)="odo.simular(0.25)">
+              + Simular 250 m
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Sección de reporte rápido -->
+    <section class="novedades-section">
+      <div class="section-head">
+        <h2>¿Cómo va el bus?</h2>
+        <span>Toca para avisar al dueño</span>
+      </div>
+
+      <div class="grid-botones">
+        @for (b of botones; track b.sintoma) {
+          <button
+            type="button"
+            class="nov-card"
+            [class]="b.tipo"
+            [class.enviando]="enviando() === b.sintoma"
+            [disabled]="enviando() !== null"
+            (click)="reportar(b.sintoma, b.texto)"
+          >
+            <div class="nov-icon">
+              @switch (b.sintoma) {
+                @case ('TODO_NORMAL') {
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 6L9 17l-5-5"/>
+                  </svg>
+                }
+                @case ('VIBRACION_FRENOS') {
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="8"/>
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>
+                  </svg>
+                }
+                @case ('FUGA_AIRE') {
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
+                  </svg>
+                }
+                @default {
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                }
+              }
+            </div>
+            <span class="nov-texto">
+              {{ enviando() === b.sintoma ? 'Enviando…' : b.texto }}
+            </span>
+          </button>
         }
       </div>
     </section>
 
-    <h2>¿Cómo va el bus?</h2>
-    <div class="botones">
-      @for (b of botones; track b.sintoma) {
-        <button
-          type="button"
-          [class]="b.tipo"
-          [disabled]="enviando() !== null"
-          (click)="reportar(b.sintoma, b.texto)"
-        >
-          {{ enviando() === b.sintoma ? 'Enviando…' : b.texto }}
-        </button>
-      }
-    </div>
-
     @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
+      <div class="error-box" role="alert">{{ error() }}</div>
     }
 
-    <button type="button" class="terminar" (click)="abrirCierre()">Terminar turno</button>
+    <!-- Acción principal de cierre -->
+    <button type="button" class="btn-terminar" (click)="abrirCierre()">
+      <span>Terminar turno</span>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+    </button>
   </div>
 
-  <!-- Modal para ingresar el odómetro final y comparar con el GPS -->
+  <!-- Modal bottom-sheet de cierre con conciliación de odómetro -->
   @if (mostrarCierre()) {
     <div class="overlay" (click)="cerrarModal()">
-      <div class="modal-cierre" (click)="$event.stopPropagation()">
+      <div class="modal-sheet" (click)="$event.stopPropagation()">
+        <div class="sheet-handle"></div>
         <h3>Finalizar turno</h3>
         <p class="modal-desc">
-          Ingresa la lectura final del tablero de <strong>{{ turno()?.bus?.codigo }}</strong> para comparar con el GPS.
+          Ingresa el kilometraje que marca el tablero de <strong>{{ turno()?.bus?.codigo }}</strong> para compararlo con el GPS.
         </p>
 
         <div class="resumen-gps">
-          <span>Medido por GPS</span>
-          <strong>{{ odo.kmTurno() | number: '1.1-1' }} km</strong>
+          <div>
+            <span class="res-label">Medido por GPS</span>
+            <small class="res-sub">Acumulado en este turno</small>
+          </div>
+          <strong class="res-valor">{{ odo.kmTurno() | number: '1.1-1' }} km</strong>
         </div>
 
         <label class="campo-odo">
-          <span>Odómetro final del bus (km)</span>
+          <span>Odómetro final del tablero (km)</span>
           <input
             type="number"
             inputmode="decimal"
@@ -91,7 +168,7 @@
             @if (Math.abs(diferenciaKm()!) <= 5) {
               Coincide con el GPS (diferencia: {{ diferenciaKm() | number: '1.1-1' }} km)
             } @else {
-              Diferencia de {{ diferenciaKm() | number: '1.1-1' }} km frente al GPS. Se guardará el odómetro real del bus.
+              Diferencia de {{ diferenciaKm() | number: '1.1-1' }} km frente al GPS. Se guardará el odómetro real.
             }
           </div>
         }
