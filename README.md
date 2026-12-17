@@ -25,7 +25,7 @@ Todo es TypeScript, así que cualquiera del equipo puede moverse entre las tres 
 ## Requisitos
 
 - Node.js 20 o 22
-- Docker Desktop (para la base de datos). Si no quieren Docker, sirve un PostgreSQL instalado a mano.
+- Podman o Docker para la base de datos. En Fedora usen Podman: `sudo dnf install podman-compose` y cambien `docker compose` por `podman compose`. Si no quieren contenedores, sirve un PostgreSQL instalado a mano.
 - Para el APK: Android Studio
 
 ## Arrancar en desarrollo
@@ -35,7 +35,7 @@ Abran tres terminales.
 **1. Base de datos y backend**
 
 ```bash
-docker compose up -d            # levanta PostgreSQL
+podman compose up -d            # levanta PostgreSQL (o docker compose up -d)
 cd backend
 cp .env.example .env            # y cambien JWT_SECRET
 npm install
