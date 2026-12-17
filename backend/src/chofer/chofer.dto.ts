@@ -1,0 +1,17 @@
+import { IsEnum, IsInt, IsLatitude, IsLongitude, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { Sintoma } from '@prisma/client';
+
+export class IniciarTurnoDto {
+  @IsInt() busId!: number;
+}
+
+export class SumarKmDto {
+  /** Kilómetros recorridos desde el último envío. Máximo 5 km por envío para descartar saltos de GPS. */
+  @IsNumber() @Min(0.001) @Max(5) km!: number;
+  @IsOptional() @IsLatitude() lat?: number;
+  @IsOptional() @IsLongitude() lng?: number;
+}
+
+export class ReporteDto {
+  @IsEnum(Sintoma) sintoma!: Sintoma;
+}

@@ -1,0 +1,39 @@
+<h1>Choferes</h1>
+
+<div class="dos">
+  <section>
+    @if (choferes().length === 0) {
+      <p class="muted">Todavía no hay choferes. Cree el primero con el formulario.</p>
+    }
+    <ul class="items">
+      @for (c of choferes(); track c.id) {
+        <li [class.apagado]="!c.activo">
+          <div>
+            <b>{{ c.nombre }}</b>
+            <small>{{ c.email }}</small>
+          </div>
+          <button class="btn chico claro" type="button" (click)="cambiarActivo(c)">
+            {{ c.activo ? 'Quitar acceso' : 'Devolver acceso' }}
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <form class="tarjeta" (ngSubmit)="crear()">
+    <h2>Nuevo chofer</h2>
+    <label for="nombre">Nombre</label>
+    <input id="nombre" name="nombre" [(ngModel)]="form.nombre" required>
+    <label for="email">Correo (para entrar a la app)</label>
+    <input id="email" name="email" type="email" [(ngModel)]="form.email" required>
+    <label for="password">Contraseña inicial</label>
+    <input id="password" name="password" type="text" [(ngModel)]="form.password" minlength="6" required>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    @if (aviso()) {
+      <p class="ok" role="status">{{ aviso() }}</p>
+    }
+    <button class="btn" type="submit">Crear chofer</button>
+  </form>
+</div>

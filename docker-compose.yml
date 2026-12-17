@@ -1,0 +1,17 @@
+# Base de datos para desarrollo: docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: busmetrics-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: busmetrics
+      POSTGRES_PASSWORD: busmetrics
+      POSTGRES_DB: busmetrics
+    ports:
+      - "5432:5432"
+    volumes:
+      - datos-db:/var/lib/postgresql/data
+
+volumes:
+  datos-db:

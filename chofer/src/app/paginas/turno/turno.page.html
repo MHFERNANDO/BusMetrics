@@ -1,0 +1,39 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ turno()?.bus?.codigo ?? 'Turno' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="contenedor">
+    <section class="odo" aria-live="polite">
+      <p class="linea">{{ turno()?.bus?.linea }}</p>
+      <p class="km">{{ odo.kmTurno() | number: '1.1-1' }} <small>km</small></p>
+      <p class="sub">en este turno</p>
+      <p class="gps" [class]="odo.estado()">
+        <span class="punto"></span>{{ textoGps[odo.estado()] }}
+      </p>
+      @if (odo.sinConexion()) {
+        <p class="aviso">Sin internet. Los km se guardan en el celular y se envían solos cuando vuelva la señal.</p>
+      }
+      @if (simulador) {
+        <button type="button" class="sim" (click)="odo.simular(0.25)">Simular 250 m (solo pruebas)</button>
+      }
+    </section>
+
+    <h2>¿Cómo va el bus?</h2>
+    <div class="botones">
+      @for (b of botones; track b.sintoma) {
+        <button type="button" [class]="b.tipo" [disabled]="enviando() !== null" (click)="reportar(b.sintoma, b.texto)">
+          {{ enviando() === b.sintoma ? 'Enviando…' : b.texto }}
+        </button>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <button type="button" class="terminar" (click)="terminar()">Terminar turno</button>
+  </div>
+</ion-content>

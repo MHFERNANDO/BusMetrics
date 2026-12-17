@@ -1,0 +1,8 @@
+.tabs { display: flex; background: var(--sky); border-radius: 999px; padding: 4px; }
+.tabs button { border: 0; background: none; padding: 8px 16px; border-radius: 999px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tabs button.activo { background: #fff; color: var(--navy); }
+.items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.items li { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.items li.hecho { opacity: .6; }
+.items small { display: block; color: var(--muted); }
+.items a { color: var(--red-dark); font-weight: 600; }

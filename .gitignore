@@ -1,0 +1,14 @@
+node_modules/
+dist/
+www/
+out-tsc/
+.angular/
+.env
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+# Capacitor (se genera con "npx cap add android")
+chofer/android/app/build/
+chofer/android/.gradle/
+chofer/android/local.properties

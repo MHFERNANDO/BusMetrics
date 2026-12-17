@@ -1,0 +1,21 @@
+.cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+.cifras div { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--muted); font-size: .92rem; }
+.cifras span { display: block; font-size: 2rem; font-weight: 700; color: var(--navy); line-height: 1.1; }
+.cifras .rojo span { color: var(--red); }
+.cifras .amarillo span { color: #b7791f; }
+.lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.fila { display: grid; grid-template-columns: 18px 1.4fr 1fr 1.2fr .9fr .8fr; align-items: center; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; text-decoration: none; color: inherit; }
+.fila:hover { border-color: var(--navy); }
+.nombre small { display: block; color: var(--muted); font-size: .85rem; }
+.estado { font-weight: 600; }
+.riesgo { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.riesgo .barra { flex: 1; }
+.km { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.avisos { text-align: right; }
+.vacio { background: #fff; border: 2px dashed var(--line); border-radius: 16px; padding: 32px; text-align: center; }
+.vacio p { margin-bottom: 14px; }
+@media (max-width: 900px) {
+  .cifras { grid-template-columns: repeat(2, 1fr); }
+  .fila { grid-template-columns: 18px 1fr auto; }
+  .riesgo, .km, .estado { display: none; }
+}

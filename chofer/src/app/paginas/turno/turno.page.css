@@ -1,0 +1,20 @@
+.odo { background: var(--bm-navy); color: #fff; border-radius: 24px; padding: 22px; text-align: center; margin-bottom: 26px; }
+.linea { color: #c9d3e6; margin: 0; font-size: .95rem; }
+.km { font-size: 4rem; font-weight: 800; margin: 6px 0 0; line-height: 1; font-variant-numeric: tabular-nums; }
+.km small { font-size: 1.4rem; font-weight: 600; }
+.sub { color: #c9d3e6; margin: 4px 0 14px; }
+.gps { display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, .08); padding: 8px 14px; border-radius: 999px; font-size: .9rem; margin: 0; }
+.punto { width: 10px; height: 10px; border-radius: 50%; background: #8ea3c7; flex: none; }
+.gps.activo .punto { background: #22c55e; }
+.gps.buscando .punto { background: var(--bm-yellow); }
+.gps.sin-permiso .punto, .gps.error .punto { background: #ef4444; }
+.aviso { margin: 12px 0 0; font-size: .88rem; color: #ffe7a8; }
+.sim { margin-top: 14px; background: none; border: 1.5px dashed #8ea3c7; color: #c9d3e6; padding: 8px 14px; border-radius: 12px; font: inherit; font-size: .85rem; }
+h2 { font-size: 1.2rem; font-weight: 700; color: var(--bm-navy); margin: 0 0 12px; }
+.botones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.botones button { min-height: 96px; border-radius: 18px; font: inherit; font-size: 1.15rem; font-weight: 700; padding: 12px; border: 3px solid transparent; }
+.botones .malo { background: #fdeaed; color: #9d0c24; border-color: #f6c3cb; }
+.botones .bueno { background: #e7f7ec; color: #166534; border-color: #bbe5c8; }
+.botones button:active { transform: scale(.97); }
+.botones button:disabled { opacity: .6; }
+.terminar { display: block; width: 100%; margin-top: 30px; background: #fff; border: 2px solid var(--bm-line); color: var(--bm-navy); border-radius: 16px; padding: 16px; font: inherit; font-weight: 700; }

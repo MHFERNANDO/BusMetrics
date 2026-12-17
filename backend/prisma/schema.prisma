@@ -1,0 +1,157 @@
+// Modelo de datos de BusMetrics
+// Después de cambiar este archivo: npx prisma migrate dev --name <descripcion>
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  ADMIN
+  CHOFER
+}
+
+enum Sintoma {
+  VIBRACION_FRENOS
+  FUGA_AIRE
+  FALLA_PUERTA
+  TODO_NORMAL
+}
+
+enum TipoMantenimiento {
+  PREVENTIVO
+  CORRECTIVO
+}
+
+/// Cooperativa u operadora. Todo lo demás cuelga de una empresa (multi-cliente).
+model Empresa {
+  id        Int       @id @default(autoincrement())
+  nombre    String
+  creadoEn  DateTime  @default(now())
+  usuarios  Usuario[]
+  buses     Bus[]
+}
+
+model Usuario {
+  id             Int             @id @default(autoincrement())
+  nombre         String
+  email          String          @unique
+  passwordHash   String
+  rol            Rol
+  activo         Boolean         @default(true)
+  empresaId      Int
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  turnos         Turno[]
+  reportes       Reporte[]
+  mantenimientos Mantenimiento[]
+  creadoEn       DateTime        @default(now())
+}
+
+model Bus {
+  id             Int             @id @default(autoincrement())
+  codigo         String          // Ej: BUS-01 o número de disco
+  placa          String?
+  linea          String?         // Ej: Línea 100 Ricaurte – Baños
+  kmTotal        Float           @default(0) // Odómetro acumulado por BusMetrics
+  activo         Boolean         @default(true)
+  empresaId      Int
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  piezas         BusPieza[]
+  turnos         Turno[]
+  reportes       Reporte[]
+  mantenimientos Mantenimiento[]
+  creadoEn       DateTime        @default(now())
+
+  @@unique([empresaId, codigo])
+}
+
+/// Catálogo de subsistemas con sus parámetros de Weibull y de Bayes.
+model Pieza {
+  id               Int             @id @default(autoincrement())
+  clave            String          @unique // FRENOS, VALVULAS_AIRE, EMBRAGUE, NEUMATICOS_DEL
+  nombre           String
+  beta             Float           // Forma (β)
+  eta              Float           // Vida característica en km (η)
+  sintoma          Sintoma?        // Síntoma del chofer que delata esta pieza
+  pSintomaFalla    Float?          // P(S | F): sensibilidad
+  pSintomaSinFalla Float?          // P(S | ¬F): falsa alarma
+  buses            BusPieza[]
+  mantenimientos   Mantenimiento[]
+}
+
+/// Estado de cada pieza en cada bus: desde qué kilometraje del bus lleva puesta.
+model BusPieza {
+  id         Int   @id @default(autoincrement())
+  busId      Int
+  bus        Bus   @relation(fields: [busId], references: [id], onDelete: Cascade)
+  piezaId    Int
+  pieza      Pieza @relation(fields: [piezaId], references: [id])
+  kmAlCambio Float @default(0) // Valor de bus.kmTotal cuando se cambió la pieza
+
+  @@unique([busId, piezaId])
+}
+
+/// Jornada de un chofer en un bus. Los kilómetros del GPS se suman aquí y al bus.
+model Turno {
+  id           Int          @id @default(autoincrement())
+  busId        Int
+  bus          Bus          @relation(fields: [busId], references: [id])
+  choferId     Int
+  chofer       Usuario      @relation(fields: [choferId], references: [id])
+  inicio       DateTime     @default(now())
+  fin          DateTime?
+  kmRecorridos Float        @default(0)
+  registros    RegistroKm[]
+  reportes     Reporte[]
+
+  @@index([choferId, fin])
+}
+
+/// Cada envío de kilómetros desde el celular (para trazabilidad y auditoría).
+model RegistroKm {
+  id      Int      @id @default(autoincrement())
+  turnoId Int
+  turno   Turno    @relation(fields: [turnoId], references: [id], onDelete: Cascade)
+  km      Float
+  lat     Float?
+  lng     Float?
+  fecha   DateTime @default(now())
+}
+
+model Reporte {
+  id        Int      @id @default(autoincrement())
+  busId     Int
+  bus       Bus      @relation(fields: [busId], references: [id])
+  choferId  Int
+  chofer    Usuario  @relation(fields: [choferId], references: [id])
+  turnoId   Int?
+  turno     Turno?   @relation(fields: [turnoId], references: [id])
+  sintoma   Sintoma
+  kmBus     Float    // Kilometraje del bus en el momento del reporte
+  atendido  Boolean  @default(false)
+  fecha     DateTime @default(now())
+
+  @@index([busId, atendido])
+}
+
+/// Hoja de taller digital. Guarda siempre el km del bus y el repuesto,
+/// justo los dos datos que faltaban en la bitácora auditada.
+model Mantenimiento {
+  id              Int               @id @default(autoincrement())
+  busId           Int
+  bus             Bus               @relation(fields: [busId], references: [id])
+  piezaId         Int?
+  pieza           Pieza?            @relation(fields: [piezaId], references: [id])
+  tipo            TipoMantenimiento
+  descripcion     String
+  repuesto        String?
+  costo           Decimal           @db.Decimal(10, 2)
+  kmBus           Float
+  fecha           DateTime          @default(now())
+  registradoPorId Int
+  registradoPor   Usuario           @relation(fields: [registradoPorId], references: [id])
+}
