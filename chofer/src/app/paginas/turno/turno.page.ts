@@ -1,8 +1,9 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, OnDestroy, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
-  AlertController, IonContent, IonHeader, IonTitle, IonToolbar, ToastController, ViewWillEnter,
+  IonContent, IonHeader, IonTitle, IonToolbar, ToastController, ViewWillEnter,
 } from '@ionic/angular/standalone';
 import { environment } from '../../../environments/environment';
 import { ApiService, mensajeError } from '../../core/api.service';
@@ -13,29 +14,43 @@ const TEXTO_GPS: Record<EstadoGps, string> = {
   apagado: 'GPS apagado',
   buscando: 'Buscando señal de GPS…',
   activo: 'GPS activo, contando kilómetros',
-  'sin-permiso': 'Falta permiso de ubicación. Actívelo en los ajustes del celular.',
-  error: 'No se pudo leer el GPS. Revise que la ubicación esté prendida.',
+  'sin-permiso': 'Falta permiso de ubicación. Actívelo en ajustes.',
+  error: 'No se pudo leer el GPS. Revise la ubicación.',
 };
 
 @Component({
   selector: 'bm-turno',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, DecimalPipe],
+  imports: [IonHeader, IonToolbar, IonTitle, IonContent, DecimalPipe, FormsModule],
   templateUrl: './turno.page.html',
   styleUrl: './turno.page.css',
 })
 export class TurnoPage implements ViewWillEnter, OnDestroy {
   private api = inject(ApiService);
   private router = inject(Router);
-  private alertas = inject(AlertController);
   private toasts = inject(ToastController);
   odo = inject(OdometroService);
 
+  Math = Math;
   turno = signal<Turno | null>(null);
   enviando = signal<Sintoma | null>(null);
   error = signal('');
   botones = BOTONES_REPORTE;
   textoGps = TEXTO_GPS;
   simulador = environment.simulador;
+
+  // Estado del modal de cierre
+  mostrarCierre = signal(false);
+  cerrando = signal(false);
+  odometroFin = signal<number | null>(null);
+
+  diferenciaKm = computed(() => {
+    const fin = this.odometroFin();
+    const t = this.turno();
+    if (fin == null || Number.isNaN(fin) || !t) return null;
+    const odometroInicio = Math.max(0, (t.bus.kmTotal ?? 0) - t.kmRecorridos);
+    const kmReal = fin - odometroInicio;
+    return kmReal - this.odo.kmTurno();
+  });
 
   ionViewWillEnter() {
     this.api.turnoActivo().subscribe({
@@ -56,12 +71,16 @@ export class TurnoPage implements ViewWillEnter, OnDestroy {
   }
 
   reportar(sintoma: Sintoma, texto: string) {
+    this.error.set('');
     this.enviando.set(sintoma);
     this.api.reportar(sintoma).subscribe({
       next: async () => {
         this.enviando.set(null);
-        const msg = sintoma === 'TODO_NORMAL' ? 'Gracias. Quedó registrado que todo va bien.' : `Listo. Avisamos al dueño: "${texto}".`;
-        const t = await this.toasts.create({ message: msg, duration: 3000, position: 'top', color: 'dark' });
+        const msg =
+          sintoma === 'TODO_NORMAL'
+            ? 'Gracias. Quedó registrado que todo va bien.'
+            : `Listo. Avisamos al dueño: "${texto}".`;
+        const t = await this.toasts.create({ message: msg, duration: 2500, position: 'top', color: 'dark' });
         t.present();
       },
       error: (e) => {
@@ -71,29 +90,40 @@ export class TurnoPage implements ViewWillEnter, OnDestroy {
     });
   }
 
-  async terminar() {
-    const turno = this.turno();
-    if (!turno) return;
-    const alerta = await this.alertas.create({
-      header: '¿Terminar el turno?',
-      message: `Lleva ${this.odo.kmTurno().toFixed(1)} km en ${turno.bus.codigo}.`,
-      buttons: [
-        { text: 'Seguir manejando', role: 'cancel' },
-        {
-          text: 'Terminar',
-          handler: async () => {
-            await this.odo.detener();
-            this.api.finalizarTurno(turno.id).subscribe({
-              next: () => {
-                this.odo.olvidarTurno();
-                this.router.navigate(['/bus'], { replaceUrl: true });
-              },
-              error: (e) => this.error.set(mensajeError(e)),
-            });
-          },
-        },
-      ],
-    });
-    await alerta.present();
+  abrirCierre() {
+    const t = this.turno();
+    if (!t) return;
+    const odometroInicio = Math.max(0, (t.bus.kmTotal ?? 0) - t.kmRecorridos);
+    const sugerido = odometroInicio + this.odo.kmTurno();
+    this.odometroFin.set(Number(sugerido.toFixed(1)));
+    this.mostrarCierre.set(true);
   }
+
+  cerrarModal() {
+    if (this.cerrando()) return;
+    this.mostrarCierre.set(false);
+  }
+
+  async confirmarCierre() {
+  const t = this.turno();
+  if (!t || this.cerrando()) return;
+
+  this.cerrando.set(true);
+  this.error.set('');
+
+  this.api.finalizarTurno(t.id, undefined).subscribe({
+    next: () => {
+      this.cerrando.set(false);
+      this.mostrarCierre.set(false);
+      this.odo.olvidarTurno();
+      this.router.navigate(['/bus'], { replaceUrl: true });
+    },
+    error: (e) => {
+      this.cerrando.set(false);
+      this.mostrarCierre.set(false);
+      this.error.set(mensajeError(e));
+    },
+  });
+}
+
 }

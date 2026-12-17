@@ -1,8 +1,7 @@
 import { DecimalPipe, PercentPipe } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { interval, startWith, switchMap } from 'rxjs';
+import { interval, startWith, Subscription, switchMap } from 'rxjs';
 import { ApiService, mensajeError } from '../../core/api.service';
 import { ESTADO_TEXTO } from '../../core/etiquetas';
 import { ResumenFlota } from '../../core/modelos';
@@ -13,24 +12,30 @@ import { ResumenFlota } from '../../core/modelos';
   templateUrl: './flota.component.html',
   styleUrl: './flota.component.css',
 })
-export class FlotaComponent implements OnInit {
+export class FlotaComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
-  private destroyRef = inject(DestroyRef);
+  private pollSub?: Subscription;
 
   resumen = signal<ResumenFlota | null>(null);
   error = signal('');
   estadoTexto = ESTADO_TEXTO;
 
   ngOnInit() {
-    // Se actualiza sola cada 30 segundos para ver los km y reportes que llegan
-    interval(30_000)
-      .pipe(startWith(0), switchMap(() => this.api.flota()), takeUntilDestroyed(this.destroyRef))
+    this.pollSub = interval(1000)
+      .pipe(
+        startWith(0),
+        switchMap(() => this.api.flota()),
+      )
       .subscribe({
-        next: (r) => {
-          this.resumen.set(r);
+        next: (data) => {
+          this.resumen.set(data);
           this.error.set('');
         },
         error: (e) => this.error.set(mensajeError(e)),
       });
+  }
+
+  ngOnDestroy() {
+    this.pollSub?.unsubscribe();
   }
 }

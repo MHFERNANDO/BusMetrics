@@ -97,16 +97,19 @@ model BusPieza {
 
 /// Jornada de un chofer en un bus. Los kilómetros del GPS se suman aquí y al bus.
 model Turno {
-  id           Int          @id @default(autoincrement())
-  busId        Int
-  bus          Bus          @relation(fields: [busId], references: [id])
-  choferId     Int
-  chofer       Usuario      @relation(fields: [choferId], references: [id])
-  inicio       DateTime     @default(now())
-  fin          DateTime?
-  kmRecorridos Float        @default(0)
-  registros    RegistroKm[]
-  reportes     Reporte[]
+  id             Int          @id @default(autoincrement())
+  busId          Int
+  bus            Bus          @relation(fields: [busId], references: [id])
+  choferId       Int
+  chofer         Usuario      @relation(fields: [choferId], references: [id])
+  inicio         DateTime     @default(now())
+  fin            DateTime?
+  kmRecorridos   Float        @default(0) // Acumulado por GPS
+  odometroInicio Float?                   // Lectura inicial del tablero (opcional)
+  odometroFin    Float?                   // Lectura final ingresada por el chofer
+  kmDiferencia   Float?                   // (odometroFin - odometroInicio) - kmRecorridos
+  registros      RegistroKm[]
+  reportes       Reporte[]
 
   @@index([choferId, fin])
 }

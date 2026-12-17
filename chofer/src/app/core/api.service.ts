@@ -25,9 +25,9 @@ export class ApiService {
     return this.http.post<{ kmTurno: number }>(`${API}/turnos/${turnoId}/km`, { km, lat, lng });
   }
 
-  finalizarTurno(turnoId: number) {
-    return this.http.post(`${API}/turnos/${turnoId}/fin`, {});
-  }
+  finalizarTurno(turnoId: number, odometroFin?: number) {
+  return this.http.post(`${API}/turnos/${turnoId}/fin`, { odometroFin });
+}
 
   reportar(sintoma: Sintoma) {
     return this.http.post(`${API}/reportes`, { sintoma });

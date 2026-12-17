@@ -139,23 +139,55 @@
     }
   </section>
 
-  <section class="bloque">
+    <section class="bloque">
     <h2>Últimos turnos</h2>
     @if (b.turnos.length === 0) {
       <p class="muted">Ningún chofer ha manejado este bus con la app todavía.</p>
+    } @else {
+      <div class="tabla">
+        <table>
+          <thead>
+            <tr>
+              <th>Chofer</th>
+              <th>Horario</th>
+              <th>GPS (km)</th>
+              <th>Odóm. inicio</th>
+              <th>Odóm. fin</th>
+              <th>Diferencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of b.turnos; track t.id) {
+              <tr>
+                <td><b>{{ t.chofer.nombre }}</b></td>
+                <td>
+                  {{ t.inicio | date: 'd MMM, HH:mm' }}
+                  @if (t.fin) {
+                    a {{ t.fin | date: 'HH:mm' }}
+                  } @else {
+                    <span class="muted">· en curso</span>
+                  }
+                </td>
+                <td>{{ t.kmRecorridos | number: '1.1-1' }}</td>
+                <td>{{ t.odometroInicio != null ? (t.odometroInicio | number: '1.0-1') : '—' }}</td>
+                <td>{{ t.odometroFin != null ? (t.odometroFin | number: '1.0-1') : (t.fin ? '—' : 'En curso') }}</td>
+                <td>
+                  @if (t.kmDiferencia != null) {
+                    <b [style.color]="(t.kmDiferencia > 5 || t.kmDiferencia < -5) ? '#b45309' : '#166534'">
+                      {{ t.kmDiferencia | number: '1.1-1' }} km
+                    </b>
+                  } @else {
+                    —
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
-    <ul class="items">
-      @for (t of b.turnos; track t.id) {
-        <li>
-          <div>
-            <b>{{ t.chofer.nombre }}</b>
-            <small>{{ t.inicio | date: 'd MMM, HH:mm' }} @if (t.fin) { a {{ t.fin | date: 'HH:mm' }} } @else { · en curso }</small>
-          </div>
-          <span>{{ t.kmRecorridos | number: '1.1-1' }} km</span>
-        </li>
-      }
-    </ul>
   </section>
+
 } @else if (!error()) {
   <p class="muted">Cargando…</p>
 }

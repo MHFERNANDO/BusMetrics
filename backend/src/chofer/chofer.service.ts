@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsuarioSesion } from '../common/decoradores';
-import { ReporteDto, SumarKmDto } from './chofer.dto';
+import { FinalizarTurnoDto, ReporteDto, SumarKmDto } from './chofer.dto';
 
 const conBus = { bus: { select: { id: true, codigo: true, linea: true, kmTotal: true } } };
 
@@ -35,7 +35,10 @@ export class ChoferService {
     return this.prisma.$transaction(async (tx) => {
       // Un chofer solo puede tener un turno abierto
       await tx.turno.updateMany({ where: { choferId: u.id, fin: null }, data: { fin: new Date() } });
-      return tx.turno.create({ data: { choferId: u.id, busId }, include: conBus });
+      return tx.turno.create({
+        data: { choferId: u.id, busId, odometroInicio: bus.kmTotal },
+        include: conBus,
+      });
     });
   }
 
@@ -49,9 +52,42 @@ export class ChoferService {
     return { kmTurno: t.kmRecorridos };
   }
 
-  async finalizarTurno(u: UsuarioSesion, turnoId: number) {
-    await this.turnoAbierto(u, turnoId);
-    return this.prisma.turno.update({ where: { id: turnoId }, data: { fin: new Date() } });
+  async finalizarTurno(u: UsuarioSesion, turnoId: number, dto: FinalizarTurnoDto) {
+    const turno = await this.turnoAbierto(u, turnoId);
+    const bus = await this.prisma.bus.findUniqueOrThrow({ where: { id: turno.busId } });
+
+    const odometroInicio = turno.odometroInicio ?? Math.max(0, bus.kmTotal - turno.kmRecorridos);
+    let kmDiferencia: number | null = null;
+    let nuevoKmTotal = bus.kmTotal;
+
+    if (dto.odometroFin != null && Number.isFinite(dto.odometroFin)) {
+      const kmReal = dto.odometroFin - odometroInicio;
+      kmDiferencia = Number((kmReal - turno.kmRecorridos).toFixed(2));
+      if (dto.odometroFin >= bus.kmTotal) {
+        nuevoKmTotal = dto.odometroFin;
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const turnoCerrado = await tx.turno.update({
+        where: { id: turnoId },
+        data: {
+          fin: new Date(),
+          odometroInicio,
+          odometroFin: dto.odometroFin ?? null,
+          kmDiferencia,
+        },
+      });
+
+      if (nuevoKmTotal !== bus.kmTotal) {
+        await tx.bus.update({
+          where: { id: turno.busId },
+          data: { kmTotal: nuevoKmTotal },
+        });
+      }
+
+      return turnoCerrado;
+    });
   }
 
   async reportar(u: UsuarioSesion, dto: ReporteDto) {

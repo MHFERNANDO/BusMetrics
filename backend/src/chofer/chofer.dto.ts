@@ -12,6 +12,10 @@ export class SumarKmDto {
   @IsOptional() @IsLongitude() lng?: number;
 }
 
+export class FinalizarTurnoDto {
+  @IsOptional() @IsNumber() @Min(0) odometroFin?: number;
+}
+
 export class ReporteDto {
   @IsEnum(Sintoma) sintoma!: Sintoma;
 }

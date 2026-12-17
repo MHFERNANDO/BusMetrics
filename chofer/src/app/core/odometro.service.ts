@@ -3,19 +3,12 @@ import { firstValueFrom } from 'rxjs';
 import { Geolocation, Position } from '@capacitor/geolocation';
 import { ApiService } from './api.service';
 
-/**
- * Odómetro por GPS.
- * - Suma la distancia entre lecturas del GPS (fórmula de Haversine).
- * - Descarta lecturas imprecisas, el "temblor" del GPS parado y saltos imposibles.
- * - Envía los km al servidor cada 30 s o cada 200 m. Si no hay internet,
- *   los guarda en el celular y los manda cuando vuelve la conexión.
- */
+const PRECISION_MAX_M = 50;     // Tolerancia un poco mayor para interiores/valles en Cuenca
+const MOVIMIENTO_MIN_M = 10;    // Evita ruido de GPS parado
+const VELOCIDAD_MAX_KMH = 120;  // Descarta saltos imposibles
+const ENVIAR_CADA_KM = 0.05;   // Cada 50 metros
+const ENVIAR_CADA_MS = 10_000; // Cada 10 segundos
 
-const PRECISION_MAX_M = 35;     // Lecturas con más error que esto se ignoran
-const MOVIMIENTO_MIN_M = 10;    // Menos de esto se considera ruido del GPS
-const VELOCIDAD_MAX_KMH = 120;  // Un bus urbano no va más rápido; si "salta", es error
-const ENVIAR_CADA_KM = 0.2;
-const ENVIAR_CADA_MS = 30_000;
 const CLAVE_PENDIENTE = 'bm-km-pendiente';
 
 export type EstadoGps = 'apagado' | 'buscando' | 'activo' | 'sin-permiso' | 'error';
@@ -26,14 +19,22 @@ interface Punto {
   t: number;
 }
 
+interface PendienteGuardado {
+  turnoId: number;
+  km: number;
+  lat?: number;
+  lng?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OdometroService {
   private api = inject(ApiService);
 
   estado = signal<EstadoGps>('apagado');
-  /** Km del turno confirmados por el servidor + los que faltan enviar. */
   kmTurno = signal(0);
   sinConexion = signal(false);
+  /** Última coordenada válida para mostrarla o auditarla */
+  ultimaCoord = signal<{ lat: number; lng: number } | null>(null);
 
   private turnoId: number | null = null;
   private watchId: string | null = null;
@@ -41,14 +42,34 @@ export class OdometroService {
   private pendiente = 0;
   private enviando = false;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private listenerOnline = () => this.enviar();
 
   async iniciar(turnoId: number, kmConfirmados: number) {
     await this.detener();
     this.turnoId = turnoId;
-    this.pendiente = this.leerPendiente(turnoId);
-    this.kmTurno.set(kmConfirmados + this.pendiente);
-    this.estado.set('buscando');
 
+    const guardado = this.leerPendiente(turnoId);
+    this.pendiente = guardado.km;
+    if (guardado.lat != null && guardado.lng != null) {
+      this.ultimaCoord.set({ lat: guardado.lat, lng: guardado.lng });
+    }
+    this.kmTurno.set(kmConfirmados + this.pendiente);
+
+    window.addEventListener('online', this.listenerOnline);
+    await this.iniciarGps();
+    this.timer = setInterval(() => this.enviar(), ENVIAR_CADA_MS);
+  }
+
+  async reintentarGps() {
+    if (this.watchId) {
+      await Geolocation.clearWatch({ id: this.watchId });
+      this.watchId = null;
+    }
+    await this.iniciarGps();
+  }
+
+  private async iniciarGps() {
+    this.estado.set('buscando');
     try {
       const permiso = await Geolocation.requestPermissions();
       if (permiso.location === 'denied') {
@@ -56,10 +77,18 @@ export class OdometroService {
         return;
       }
     } catch {
-      // En el navegador requestPermissions no existe; el propio navegador pregunta
+      // En navegador web, requestPermissions no está implementado; el navegador pregunta al usar watchPosition
     }
 
     try {
+      // Lectura inicial rápida para activar la ubicación de inmediato
+      const inicial = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: 10_000,
+        maximumAge: 10_000,
+      }).catch(() => null);
+      if (inicial) this.alLeer(inicial);
+
       this.watchId = await Geolocation.watchPosition(
         { enableHighAccuracy: true, timeout: 20_000, maximumAge: 5_000 },
         (pos, err) => (err ? this.alFallar(err) : pos && this.alLeer(pos)),
@@ -67,75 +96,96 @@ export class OdometroService {
     } catch (e) {
       this.alFallar(e);
     }
-    this.timer = setInterval(() => this.enviar(), ENVIAR_CADA_MS);
   }
 
   async detener() {
-    if (this.watchId) await Geolocation.clearWatch({ id: this.watchId });
-    if (this.timer) clearInterval(this.timer);
-    this.watchId = null;
-    this.timer = null;
+    window.removeEventListener('online', this.listenerOnline);
+    if (this.watchId) {
+      await Geolocation.clearWatch({ id: this.watchId });
+      this.watchId = null;
+    }
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
     this.ultimo = null;
     while (this.enviando) await new Promise((r) => setTimeout(r, 100));
-    await this.enviar(); // Manda lo que quedó pendiente antes de apagar
+    await this.enviar();
     this.estado.set('apagado');
   }
 
-  /** Al cerrar el turno: ya no hay nada más que enviar a ese turno. */
   olvidarTurno() {
     this.turnoId = null;
     this.pendiente = 0;
     this.kmTurno.set(0);
+    this.ultimaCoord.set(null);
     localStorage.removeItem(CLAVE_PENDIENTE);
   }
 
-  /** Para probar en la computadora sin moverse. */
+  /** Prueba en escritorio: envía coordenadas actuales o unas de referencia en Cuenca */
   simular(km: number) {
-    this.acumular(km);
+    const coord = this.ultimaCoord() ?? { lat: -2.900128, lng: -79.005896 };
+    this.ultimaCoord.set(coord);
+    this.acumular(km, true);
   }
 
-  private alLeer(pos: Position) {
+    private alLeer(pos: Position) {
     const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-    if (accuracy > PRECISION_MAX_M) return;
+
+    // Siempre activamos el estado y mostramos la coordenada si llega una lectura válida
     this.estado.set('activo');
+    this.ultimaCoord.set({ lat, lng });
+
+    // Solo sumamos distancia al odómetro si la precisión es buena (evita saltos en interiores/PC)
+    if (accuracy > PRECISION_MAX_M) return;
 
     const ahora: Punto = { lat, lng, t: pos.timestamp };
     if (!this.ultimo) {
       this.ultimo = ahora;
       return;
     }
+
     const metros = distanciaMetros(this.ultimo, ahora);
-    if (metros < MOVIMIENTO_MIN_M) return; // Esperamos a que se mueva de verdad
+    if (metros < MOVIMIENTO_MIN_M) return;
 
     const horas = (ahora.t - this.ultimo.t) / 3_600_000;
     const kmh = horas > 0 ? metros / 1000 / horas : Infinity;
     this.ultimo = ahora;
-    if (kmh > VELOCIDAD_MAX_KMH) return; // Salto del GPS, no lo contamos
+    if (kmh > VELOCIDAD_MAX_KMH) return;
 
-    this.acumular(metros / 1000, lat, lng);
+    this.acumular(metros / 1000);
   }
 
-  private acumular(km: number, lat?: number, lng?: number) {
+
+  private acumular(km: number, forzarEnvio = false) {
     this.pendiente += km;
     this.kmTurno.update((k) => k + km);
     this.guardarPendiente();
-    if (this.pendiente >= ENVIAR_CADA_KM) this.enviar(lat, lng);
+    if (forzarEnvio || this.pendiente >= ENVIAR_CADA_KM) {
+      this.enviar();
+    }
   }
 
-  private async enviar(lat?: number, lng?: number): Promise<void> {
+  private async enviar(): Promise<void> {
     if (this.enviando || !this.turnoId || this.pendiente < 0.001) return;
     this.enviando = true;
     try {
-      // El servidor acepta máximo 5 km por envío
+      const coord = this.ultimaCoord();
       while (this.turnoId && this.pendiente >= 0.001) {
         const km = Math.min(this.pendiente, 5);
-        await firstValueFrom(this.api.sumarKm(this.turnoId, Number(km.toFixed(3)), lat, lng));
+        await firstValueFrom(
+          this.api.sumarKm(
+            this.turnoId,
+            Number(km.toFixed(3)),
+            coord?.lat,
+            coord?.lng,
+          ),
+        );
         this.pendiente = Math.max(0, this.pendiente - km);
         this.guardarPendiente();
         this.sinConexion.set(false);
       }
     } catch {
-      // Sin internet: los km quedan guardados y se reintenta en el próximo ciclo
       this.sinConexion.set(true);
     } finally {
       this.enviando = false;
@@ -148,20 +198,26 @@ export class OdometroService {
   }
 
   private guardarPendiente() {
-    localStorage.setItem(CLAVE_PENDIENTE, JSON.stringify({ turnoId: this.turnoId, km: this.pendiente }));
+    const coord = this.ultimaCoord();
+    const data: PendienteGuardado = {
+      turnoId: this.turnoId!,
+      km: this.pendiente,
+      lat: coord?.lat,
+      lng: coord?.lng,
+    };
+    localStorage.setItem(CLAVE_PENDIENTE, JSON.stringify(data));
   }
 
-  private leerPendiente(turnoId: number): number {
+  private leerPendiente(turnoId: number): PendienteGuardado {
     try {
       const p = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? 'null');
-      return p?.turnoId === turnoId ? Number(p.km) || 0 : 0;
+      return p?.turnoId === turnoId ? { turnoId, km: Number(p.km) || 0, lat: p.lat, lng: p.lng } : { turnoId, km: 0 };
     } catch {
-      return 0;
+      return { turnoId, km: 0 };
     }
   }
 }
 
-/** Distancia en metros entre dos coordenadas (Haversine). */
 export function distanciaMetros(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6_371_000;
   const rad = (g: number) => (g * Math.PI) / 180;

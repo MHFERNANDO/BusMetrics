@@ -1,10 +1,11 @@
 import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { interval, startWith, Subscription, switchMap } from 'rxjs';
 import { ApiService, mensajeError } from '../../core/api.service';
 import { ESTADO_TEXTO, SINTOMA_TEXTO } from '../../core/etiquetas';
-import { DetalleBus, SaludPieza, TipoMantenimiento } from '../../core/modelos';
+import { DetalleBus, TipoMantenimiento } from '../../core/modelos';
 
 @Component({
   selector: 'bm-bus-detalle',
@@ -12,89 +13,130 @@ import { DetalleBus, SaludPieza, TipoMantenimiento } from '../../core/modelos';
   templateUrl: './bus-detalle.component.html',
   styleUrl: './bus-detalle.component.css',
 })
-export class BusDetalleComponent implements OnInit {
+export class BusDetalleComponent implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
   private api = inject(ApiService);
-
-  /** Viene de la ruta /buses/:id */
-  id = input.required<string>();
+  private pollSub?: Subscription;
 
   bus = signal<DetalleBus | null>(null);
   error = signal('');
   aviso = signal('');
   guardando = signal(false);
-  estadoTexto = ESTADO_TEXTO;
-  sintomaTexto = SINTOMA_TEXTO;
 
-  // Formulario de mantenimiento
-  mant = { piezaId: null as number | null, tipo: 'CORRECTIVO' as TipoMantenimiento, descripcion: '', repuesto: '', costo: null as number | null };
-
-  // Edición de "km desde el último cambio"
   editandoPieza = signal<number | null>(null);
   kmEdicion = 0;
 
+  estadoTexto = ESTADO_TEXTO;
+  sintomaTexto = SINTOMA_TEXTO;
+
+  mant: {
+    piezaId: number | null;
+    tipo: TipoMantenimiento;
+    descripcion: string;
+    repuesto: string;
+    costo: number;
+  } = {
+    piezaId: null,
+    tipo: 'CORRECTIVO',
+    descripcion: '',
+    repuesto: '',
+    costo: 0,
+  };
+
+  private busId = 0;
+
   ngOnInit() {
-    this.cargar();
+    this.busId = Number(this.route.snapshot.paramMap.get('id'));
+    this.pollSub = interval(1000)
+      .pipe(
+        startWith(0),
+        switchMap(() => this.api.bus(this.busId)),
+      )
+      .subscribe({
+        next: (data) => {
+          this.bus.set(data);
+          this.error.set('');
+        },
+        error: (e) => this.error.set(mensajeError(e)),
+      });
   }
 
-  num(v: string | number) {
-    return Number(v);
+  ngOnDestroy() {
+    this.pollSub?.unsubscribe();
   }
 
-  cargar() {
-    this.api.bus(Number(this.id())).subscribe({
-      next: (b) => this.bus.set(b),
-      error: (e) => this.error.set(mensajeError(e)),
-    });
-  }
-
-  editarPieza(p: SaludPieza) {
-    this.editandoPieza.set(p.piezaId);
-    this.kmEdicion = Math.round(p.kmUso);
-  }
-
-  guardarPieza(p: SaludPieza) {
-    this.api.ajustarPieza(this.bus()!.id, p.piezaId, Number(this.kmEdicion)).subscribe({
-      next: () => {
-        this.editandoPieza.set(null);
-        this.cargar();
+  recargar() {
+    this.api.bus(this.busId).subscribe({
+      next: (data) => {
+        this.bus.set(data);
+        this.error.set('');
       },
       error: (e) => this.error.set(mensajeError(e)),
     });
   }
 
-  atender(id: number) {
-    this.api.atenderReporte(id).subscribe({ next: () => this.cargar(), error: (e) => this.error.set(mensajeError(e)) });
+  editarPieza(p: DetalleBus['piezas'][number]) {
+  this.editandoPieza.set(p.piezaId);
+  this.kmEdicion = Math.round(p.kmUso);
+}
+
+  guardarPieza(p: DetalleBus['piezas'][number]) {
+    this.api.ajustarPieza(this.busId, p.piezaId, Number(this.kmEdicion) || 0).subscribe({
+      next: () => {
+        this.editandoPieza.set(null);
+        this.recargar();
+      },
+      error: (e) => this.error.set(mensajeError(e)),
+    });
   }
 
+
   registrarMantenimiento() {
-    const b = this.bus()!;
-    if (!this.mant.descripcion.trim() || this.mant.costo == null) {
-      this.error.set('Escriba qué se hizo y cuánto costó.');
+    if (!this.mant.descripcion.trim()) {
+      this.error.set('Escriba qué se hizo en el mantenimiento.');
       return;
     }
-    this.error.set('');
     this.guardando.set(true);
+    this.error.set('');
+    this.aviso.set('');
+
     this.api
       .crearMantenimiento({
-        busId: b.id,
+        busId: this.busId,
         piezaId: this.mant.piezaId ?? undefined,
         tipo: this.mant.tipo,
-        descripcion: this.mant.descripcion,
-        repuesto: this.mant.repuesto || undefined,
-        costo: Number(this.mant.costo),
+        descripcion: this.mant.descripcion.trim(),
+        repuesto: this.mant.repuesto.trim() || undefined,
+        costo: Number(this.mant.costo) || 0,
       })
       .subscribe({
         next: () => {
-          const pieza = b.piezas.find((p) => p.piezaId === this.mant.piezaId);
-          this.aviso.set(pieza ? `Mantenimiento guardado. El contador de ${pieza.nombre.toLowerCase()} volvió a cero.` : 'Mantenimiento guardado.');
-          this.mant = { piezaId: null, tipo: 'CORRECTIVO', descripcion: '', repuesto: '', costo: null };
           this.guardando.set(false);
-          this.cargar();
+          this.aviso.set('Mantenimiento guardado.');
+          this.mant = {
+            piezaId: null,
+            tipo: 'CORRECTIVO',
+            descripcion: '',
+            repuesto: '',
+            costo: 0,
+          };
+          this.recargar();
         },
         error: (e) => {
-          this.error.set(mensajeError(e));
           this.guardando.set(false);
+          this.error.set(mensajeError(e));
         },
       });
+  }
+
+  atender(reporteId: number) {
+    this.api.atenderReporte(reporteId).subscribe({
+      next: () => this.recargar(),
+      error: (e) => this.error.set(mensajeError(e)),
+    });
+  }
+
+  num(v: number | string | null | undefined): number {
+    return Number(v ?? 0);
   }
 }
