@@ -3,7 +3,7 @@ import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
-  IonContent, IonHeader, IonTitle, IonToolbar, ToastController, ViewWillEnter,
+  IonContent, IonHeader, IonToolbar, ToastController, ViewWillEnter,
 } from '@ionic/angular/standalone';
 import { environment } from '../../../environments/environment';
 import { ApiService, mensajeError } from '../../core/api.service';
@@ -20,7 +20,7 @@ const TEXTO_GPS: Record<EstadoGps, string> = {
 
 @Component({
   selector: 'bm-turno',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, DecimalPipe, FormsModule],
+  imports: [IonHeader, IonToolbar, IonContent, DecimalPipe, FormsModule],
   templateUrl: './turno.page.html',
   styleUrl: './turno.page.css',
 })

@@ -75,8 +75,12 @@ export interface Turno {
   inicio: string;
   fin: string | null;
   kmRecorridos: number;
+  odometroInicio?: number | null;
+  odometroFin?: number | null;
+  kmDiferencia?: number | null;
   chofer: { nombre: string };
 }
+
 
 export interface DetalleBus extends SaludBus {
   activo: boolean;
