@@ -1,0 +1,25 @@
+<ion-content class="bm-panel">
+<div class="shell">
+  <aside class="lateral">
+    <img src="logo.svg" alt="BusMetrics" class="logo">
+    <p class="empresa">{{ auth.usuario()?.empresa }}</p>
+    <nav>
+      <a routerLink="/panel/flota" routerLinkActive="activo">Flota</a>
+      <a routerLink="/panel/turnos" routerLinkActive="activo">Turnos de la cooperativa</a>
+      <a routerLink="/panel/mantenimientos" routerLinkActive="activo">Historial de taller</a>
+      <a routerLink="/panel/modelo" routerLinkActive="activo">Modelo predictivo</a>
+      <a routerLink="/panel/reportes" routerLinkActive="activo">Reportes de choferes</a>
+      <a routerLink="/panel/choferes" routerLinkActive="activo">Choferes</a>
+      <a routerLink="/panel/buses/nuevo" routerLinkActive="activo">Agregar bus</a>
+      <a routerLink="/panel/plan" routerLinkActive="activo">Mi plan</a>
+    </nav>
+    <div class="pie">
+      <p>{{ auth.usuario()?.nombre }}</p>
+      <button type="button" class="link" (click)="auth.salir()">Cerrar sesión</button>
+    </div>
+  </aside>
+  <main class="contenido">
+    <router-outlet />
+  </main>
+</div>
+</ion-content>

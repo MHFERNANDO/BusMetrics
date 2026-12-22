@@ -11,7 +11,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
-    "test": "jest"
+    "test": "jest",
+    "simular": "ts-node prisma/simular.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

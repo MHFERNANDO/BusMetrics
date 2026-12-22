@@ -1,0 +1,155 @@
+<div class="barra-acciones no-imprimir">
+  <a class="volver" [routerLink]="bus() ? ['/panel/buses', bus()!.id] : ['/panel/mantenimientos']">← Volver</a>
+  <button class="btn-imprimir" type="button" (click)="imprimir()" [disabled]="!historial()">Imprimir o guardar PDF</button>
+</div>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (historial(); as h) {
+  <article class="hoja">
+    <header class="encabezado">
+      <img src="logo.svg" alt="BusMetrics">
+      <div class="titulo">
+        <h1>{{ bus() ? 'Ficha de mantenimiento del bus ' + bus()!.codigo : 'Ficha de mantenimiento de la flota' }}</h1>
+        <p>{{ auth.usuario()?.empresa }}</p>
+      </div>
+      <dl class="meta">
+        <div><dt>Emitida</dt><dd>{{ emitida | date: 'd MMM y, HH:mm' }}</dd></div>
+        @if (periodo().desde) {
+          <div><dt>Periodo</dt><dd>{{ periodo().desde | date: 'd MMM y' }} al {{ periodo().hasta | date: 'd MMM y' }}</dd></div>
+        }
+        @if (filtroTexto()) {
+          <div><dt>Filtro</dt><dd>{{ filtroTexto() }}</dd></div>
+        }
+      </dl>
+    </header>
+
+    @if (bus(); as b) {
+      <section>
+        <h2>Datos del bus</h2>
+        <dl class="datos-bus">
+          <div><dt>Código</dt><dd>{{ b.codigo }}</dd></div>
+          <div><dt>Placa</dt><dd>{{ b.placa || '—' }}</dd></div>
+          <div><dt>Línea</dt><dd>{{ b.linea || '—' }}</dd></div>
+          <div><dt>Kilometraje</dt><dd>{{ b.kmTotal | number: '1.0-0' }} km</dd></div>
+          <div><dt>Ritmo</dt><dd>{{ b.kmDia ? (b.kmDia | number: '1.0-0') + ' km/día' : 'Sin turnos recientes' }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ estadoTexto[b.estado] }}</dd></div>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Estado de las piezas</h2>
+        <table>
+          <thead>
+            <tr><th>Pieza</th><th class="num">Uso desde el cambio</th><th class="num">Riesgo hoy</th><th class="num">Riesgo {{ b.kmDia ? '30 días' : 'próx. 3.000 km' }}</th><th class="num">Llega al 70 %</th><th>Estado</th></tr>
+          </thead>
+          <tbody>
+            @for (p of b.piezas; track p.piezaId) {
+              <tr>
+                <td>{{ p.nombre }}{{ p.conSintoma ? ' *' : '' }}</td>
+                <td class="num">{{ p.kmUso | number: '1.0-0' }} km</td>
+                <td class="num">{{ p.riesgo | percent: '1.0-0' }}</td>
+                <td class="num">{{ p.riesgoProximo | percent: '1.0-0' }}</td>
+                <td class="num">
+                  @if (p.kmRestantes <= 0) { Ya llegó } @else if (p.diasRestantes != null) { ~{{ p.diasRestantes }} días } @else { ~{{ p.kmRestantes | number: '1.0-0' }} km }
+                </td>
+                <td>{{ estadoTexto[p.estado] }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (tieneSintoma(b)) {
+          <p class="pie-tabla">* Incluye el reporte del chofer (teorema de Bayes).</p>
+        }
+      </section>
+    }
+
+    <section>
+      <h2>Resumen de gastos</h2>
+      <table class="resumen">
+        <thead><tr><th>Concepto</th><th class="num">Mantenimientos</th><th class="num">Subtotal</th></tr></thead>
+        <tbody>
+          <tr><td>Preventivos</td><td class="num">{{ porTipo().preventivo.cantidad }}</td><td class="num">{{ porTipo().preventivo.gasto | currency: 'USD' }}</td></tr>
+          <tr><td>Correctivos</td><td class="num">{{ porTipo().correctivo.cantidad }}</td><td class="num">{{ porTipo().correctivo.gasto | currency: 'USD' }}</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><td>Total</td><td class="num">{{ h.resumen.cantidad }}</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
+        </tfoot>
+      </table>
+
+      <table class="resumen">
+        <thead><tr><th>Pieza</th><th class="num">Cambios</th><th class="num">Por falla</th><th class="num">Duró en promedio</th><th class="num">Subtotal</th></tr></thead>
+        <tbody>
+          @for (p of h.resumen.porPieza; track p.piezaId) {
+            <tr>
+              <td>{{ p.nombre }}</td>
+              <td class="num">{{ p.cambios }}</td>
+              <td class="num">{{ p.fallas }}</td>
+              <td class="num">{{ p.vidaPromedio != null ? (p.vidaPromedio | number: '1.0-0') + ' km' : '—' }}</td>
+              <td class="num">{{ p.gasto | currency: 'USD' }}</td>
+            </tr>
+          }
+          @if (otros().cantidad) {
+            <tr>
+              <td>Otros arreglos (aceite, luces, carrocería…)</td>
+              <td class="num">{{ otros().cantidad }}</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">{{ otros().gasto | currency: 'USD' }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr><td colspan="4">Total</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
+        </tfoot>
+      </table>
+    </section>
+
+    <section>
+      <h2>Detalle de mantenimientos</h2>
+      @if (detalle().length === 0) {
+        <p class="vacio">No hay mantenimientos registrados en este periodo.</p>
+      } @else {
+        <table class="detalle">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              @if (!bus()) { <th>Bus</th> }
+              <th>Tipo</th><th>Pieza</th><th>Qué se hizo</th><th>Repuesto</th><th class="num">Km bus</th><th class="num">Duró</th><th class="num">Costo</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of detalle(); track m.id) {
+              <tr>
+                <td class="nw">{{ m.fecha | date: 'dd/MM/yy' }}</td>
+                @if (!bus()) { <td>{{ m.bus.codigo }}</td> }
+                <td>{{ m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}</td>
+                <td>{{ m.pieza?.nombre || '—' }}</td>
+                <td>{{ m.descripcion }}</td>
+                <td>{{ m.repuesto || '—' }}</td>
+                <td class="num">{{ m.kmBus | number: '1.0-0' }}</td>
+                <td class="num">{{ m.kmPieza != null ? (m.kmPieza | number: '1.0-0') : '—' }}</td>
+                <td class="num">{{ m.costo | currency: 'USD' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr><td [attr.colspan]="bus() ? 7 : 8">Subtotal preventivos</td><td class="num">{{ porTipo().preventivo.gasto | currency: 'USD' }}</td></tr>
+            <tr><td [attr.colspan]="bus() ? 7 : 8">Subtotal correctivos</td><td class="num">{{ porTipo().correctivo.gasto | currency: 'USD' }}</td></tr>
+            <tr class="total"><td [attr.colspan]="bus() ? 7 : 8">Total</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
+          </tfoot>
+        </table>
+      }
+    </section>
+
+    <footer class="firmas">
+      <div><span></span>Revisado por (taller)</div>
+      <div><span></span>Propietario</div>
+    </footer>
+    <p class="generado">Generado con BusMetrics · Mantenimiento predictivo para buses urbanos</p>
+  </article>
+} @else if (!error()) {
+  <p class="cargando">Preparando la ficha…</p>
+}

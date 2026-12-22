@@ -4,6 +4,11 @@
  * Paso 1, Weibull:  F(t) = 1 - exp(-(t/η)^β)
  * Paso 2, Bayes:    P(F|S) = P(S|F)·P(F) / [P(S|F)·P(F) + P(S|¬F)·(1-P(F))]
  *
+ * Paso 3, aprendizaje: η se ajusta con las vidas reales de las piezas que registra el taller
+ *         (Bayes conjugado de Weibull con β conocido, ver ajustarEta).
+ * Paso 4, horizonte: probabilidad de que la pieza falle en los próximos 30 días,
+ *         dado que hoy sigue funcionando (probabilidad condicional).
+ *
  * Caso del informe (frenos BUS-01): t=14500, β=2.4, η=16000 → 54.6 %;
  * con vibración reportada (0.85 / 0.29) → 77.9 %.
  */
@@ -35,11 +40,80 @@ export function estadoPorRiesgo(riesgo: number): Estado {
   return 'OPTIMO';
 }
 
+// ---------------------------------------------------------------------------
+// Aprendizaje de η con el historial del taller
+// ---------------------------------------------------------------------------
+
+/** Vida observada de una pieza: los km que duró hasta que se cambió. */
+export interface Observacion {
+  km: number;
+  /** true = se cambió porque falló (correctivo). false = se cambió antes de fallar (preventivo, dato censurado). */
+  falla: boolean;
+}
+
+/** Peso del valor de catálogo: equivale a haber visto 3 fallas alrededor de η del catálogo. */
+export const PESO_CATALOGO = 3;
+
+export type Confianza = 'CATALOGO' | 'BAJA' | 'MEDIA' | 'ALTA';
+
+export interface AjusteEta {
+  etaBase: number;      // η del catálogo (informe)
+  eta: number;          // η ajustado con el historial
+  observaciones: number;
+  fallas: number;
+  confianza: Confianza;
+}
+
+/**
+ * Ajusta la vida característica η con las vidas observadas, manteniendo β del catálogo.
+ *
+ * Con β conocido, θ = η^β tiene un prior conjugado Gamma inversa(a, b):
+ *   prior:     a₀ = n₀ + 1,  b₀ = n₀ · η₀^β       (media = η₀^β)
+ *   posterior: a = a₀ + r,   b = b₀ + Σ tᵢ^β
+ * donde r es el número de fallas y la suma incluye también las piezas cambiadas
+ * antes de fallar (preventivos), que solo aportan los km que aguantaron.
+ * Se usa la media posterior de θ:  η = (b / (a − 1))^(1/β).
+ * Sin historial devuelve exactamente η₀, así que el caso del informe no cambia.
+ */
+export function ajustarEta(beta: number, etaBase: number, obs: Observacion[], peso = PESO_CATALOGO): AjusteEta {
+  const validas = obs.filter((o) => Number.isFinite(o.km) && o.km > 0);
+  const fallas = validas.filter((o) => o.falla).length;
+  const a = peso + 1 + fallas;
+  const b = peso * Math.pow(etaBase, beta) + validas.reduce((s, o) => s + Math.pow(o.km, beta), 0);
+  const eta = Math.pow(b / (a - 1), 1 / beta);
+  const confianza: Confianza = validas.length === 0 ? 'CATALOGO' : fallas >= 8 ? 'ALTA' : fallas >= 3 ? 'MEDIA' : 'BAJA';
+  return { etaBase, eta, observaciones: validas.length, fallas, confianza };
+}
+
+/**
+ * Probabilidad de que la pieza falle en los próximos Δ km, sabiendo que lleva t km sin fallar:
+ *   P(T ≤ t+Δ | T > t) = 1 − exp((t/η)^β − ((t+Δ)/η)^β)
+ */
+export function probFallaProximos(kmUso: number, deltaKm: number, beta: number, eta: number): number {
+  if (deltaKm <= 0) return 0;
+  const t = Math.max(0, kmUso);
+  return 1 - Math.exp(Math.pow(t / eta, beta) - Math.pow((t + deltaKm) / eta, beta));
+}
+
+// ---------------------------------------------------------------------------
+// Evaluación de una pieza
+// ---------------------------------------------------------------------------
+
 export interface ParametrosPieza {
   beta: number;
   eta: number;
   pSintomaFalla?: number | null;
   pSintomaSinFalla?: number | null;
+}
+
+/** Días hacia adelante para la probabilidad de falla próxima. */
+export const HORIZONTE_DIAS = 30;
+/** Si el bus todavía no tiene turnos, se usa este horizonte en km. */
+export const HORIZONTE_KM_SIN_RITMO = 3000;
+
+export interface OpcionesEvaluacion {
+  /** Promedio de km por día del bus (últimos 30 días). null si no hay datos. */
+  kmDia?: number | null;
 }
 
 export interface ResultadoPieza {
@@ -49,15 +123,43 @@ export interface ResultadoPieza {
   conSintoma: boolean;
   kmRestantes: number;     // Hasta llegar al umbral de inspección (70 %)
   estado: Estado;
+  beta: number;
+  eta: number;             // η usado (ya ajustado con el historial, si lo hay)
+  horizonteKm: number;     // Km que cubre "próximos 30 días" (o 3.000 km sin ritmo)
+  horizonteDias: number | null;
+  riesgoProximo: number;   // Probabilidad de fallar en ese horizonte, dado que hoy funciona
+  diasRestantes: number | null; // Días hasta el 70 % al ritmo actual del bus
 }
 
-export function evaluarPieza(kmUso: number, p: ParametrosPieza, sintomaReportado: boolean): ResultadoPieza {
+export function evaluarPieza(
+  kmUso: number,
+  p: ParametrosPieza,
+  sintomaReportado: boolean,
+  opciones: OpcionesEvaluacion = {},
+): ResultadoPieza {
   const uso = Math.max(0, kmUso);
   const base = weibullFalla(uso, p.beta, p.eta);
   const aplicaBayes = sintomaReportado && p.pSintomaFalla != null && p.pSintomaSinFalla != null;
-  const riesgo = aplicaBayes ? bayesPosterior(base, p.pSintomaFalla!, p.pSintomaSinFalla!) : base;
+  const conSintoma = (x: number) => (aplicaBayes ? bayesPosterior(x, p.pSintomaFalla!, p.pSintomaSinFalla!) : x);
+  const riesgo = conSintoma(base);
   const kmRestantes = riesgo >= UMBRAL_CRITICO ? 0 : Math.max(0, kmParaRiesgo(UMBRAL_CRITICO, p.beta, p.eta) - uso);
-  return { kmUso: uso, riesgoBase: base, riesgo, conSintoma: aplicaBayes, kmRestantes, estado: estadoPorRiesgo(riesgo) };
+
+  const kmDia = opciones.kmDia && opciones.kmDia > 0 ? opciones.kmDia : null;
+  const horizonteKm = kmDia ? kmDia * HORIZONTE_DIAS : HORIZONTE_KM_SIN_RITMO;
+  return {
+    kmUso: uso,
+    riesgoBase: base,
+    riesgo,
+    conSintoma: aplicaBayes,
+    kmRestantes,
+    estado: estadoPorRiesgo(riesgo),
+    beta: p.beta,
+    eta: p.eta,
+    horizonteKm,
+    horizonteDias: kmDia ? HORIZONTE_DIAS : null,
+    riesgoProximo: conSintoma(probFallaProximos(uso, horizonteKm, p.beta, p.eta)),
+    diasRestantes: kmDia ? Math.round(kmRestantes / kmDia) : null,
+  };
 }
 
 /** El estado del bus es el de su pieza más comprometida. */

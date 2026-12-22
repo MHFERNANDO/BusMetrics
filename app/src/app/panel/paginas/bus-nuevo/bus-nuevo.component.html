@@ -1,0 +1,42 @@
+<a routerLink="/panel/flota" class="volver">← Volver a la flota</a>
+<h1>Agregar bus</h1>
+
+<form class="tarjeta" (ngSubmit)="guardar()">
+  <div class="grid2">
+    <div>
+      <label for="codigo">Código o número de disco</label>
+      <input id="codigo" name="codigo" [(ngModel)]="form.codigo" placeholder="BUS-05" required>
+    </div>
+    <div>
+      <label for="placa">Placa</label>
+      <input id="placa" name="placa" [(ngModel)]="form.placa" placeholder="ABC-1234">
+    </div>
+    <div>
+      <label for="linea">Línea</label>
+      <input id="linea" name="linea" [(ngModel)]="form.linea" placeholder="Línea 100 Ricaurte – Baños">
+    </div>
+    <div>
+      <label for="km">Kilometraje actual del bus</label>
+      <input id="km" name="km" type="number" min="0" [(ngModel)]="form.kmTotal">
+    </div>
+  </div>
+
+  <h2>¿Hace cuánto se cambió cada pieza?</h2>
+  <p class="muted">Ponga los kilómetros que lleva cada pieza desde su último cambio. Si no sabe, déjelo en 0 y lo corrige después del próximo mantenimiento.</p>
+  <div class="grid2">
+    @for (p of piezas(); track p.id) {
+      <div>
+        <label [for]="'p' + p.id">{{ p.nombre }} (km)</label>
+        <input [id]="'p' + p.id" [name]="'p' + p.id" type="number" min="0" [(ngModel)]="kmPieza[p.id]">
+      </div>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    @if (error().includes('plan')) {
+      <a class="btn claro" routerLink="/panel/plan">Ampliar mi plan</a>
+    }
+  }
+  <button class="btn" type="submit" [disabled]="guardando()">Guardar bus</button>
+</form>

@@ -1,0 +1,155 @@
+<div class="cabecera">
+  <div>
+    <h1>Historial de taller</h1>
+    <p class="muted">Todos los mantenimientos de su flota, incluidos los buses dados de baja. Cada cambio de pieza le enseña al modelo cuánto duran de verdad.</p>
+  </div>
+  <div class="acciones">
+    <button class="btn claro" type="button" (click)="descargarCsv()" [disabled]="!datos()?.items?.length">Descargar CSV</button>
+    <a class="btn" [routerLink]="['/ficha']" [queryParams]="paramsFicha()">{{ f.busId ? 'Generar ficha del bus' : 'Generar ficha' }}</a>
+  </div>
+</div>
+
+<form class="filtros tarjeta" (ngSubmit)="buscar()">
+  <div>
+    <label for="f-bus">Bus</label>
+    <select id="f-bus" name="bus" [(ngModel)]="f.busId" (ngModelChange)="buscar()">
+      <option [ngValue]="null">Todos</option>
+      @for (b of buses(); track b.id) {
+        <option [ngValue]="b.id">{{ b.codigo }}{{ b.activo ? '' : ' (dado de baja)' }}</option>
+      }
+    </select>
+  </div>
+  <div>
+    <label for="f-pieza">Pieza</label>
+    <select id="f-pieza" name="pieza" [(ngModel)]="f.piezaId" (ngModelChange)="buscar()">
+      <option [ngValue]="null">Todas</option>
+      @for (p of piezas(); track p.id) {
+        <option [ngValue]="p.id">{{ p.nombre }}</option>
+      }
+    </select>
+  </div>
+  <div>
+    <label for="f-tipo">Tipo</label>
+    <select id="f-tipo" name="tipo" [(ngModel)]="f.tipo" (ngModelChange)="buscar()">
+      <option [ngValue]="null">Todos</option>
+      <option ngValue="PREVENTIVO">Preventivo</option>
+      <option ngValue="CORRECTIVO">Correctivo</option>
+    </select>
+  </div>
+  <div>
+    <label for="f-desde">Desde</label>
+    <input id="f-desde" name="desde" type="date" [(ngModel)]="f.desde" (change)="buscar()">
+  </div>
+  <div>
+    <label for="f-hasta">Hasta</label>
+    <input id="f-hasta" name="hasta" type="date" [(ngModel)]="f.hasta" (change)="buscar()">
+  </div>
+  @if (hayFiltros()) {
+    <button class="link" type="button" (click)="limpiar()">Quitar filtros</button>
+  }
+</form>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (datos(); as h) {
+  @if (h.resumen.cantidad === 0) {
+    <p class="muted vacio">No hay mantenimientos con estos filtros. Se registran desde la ficha de cada bus.</p>
+  } @else {
+    <div class="kpis" [class.cargando]="cargando()">
+      <div class="kpi"><b>{{ h.resumen.gastoTotal | currency: 'USD' }}</b><span>gasto total</span></div>
+      <div class="kpi"><b>{{ h.resumen.cantidad }}</b><span>{{ h.resumen.cantidad === 1 ? 'mantenimiento' : 'mantenimientos' }}</span></div>
+      <div class="kpi">
+        <b>{{ pctCorrectivo() | percent: '1.0-0' }}</b>
+        <span>del gasto fue correctivo ({{ h.resumen.correctivos.cantidad }} arreglos de algo que ya se había dañado)</span>
+      </div>
+      <div class="kpi"><b>{{ h.resumen.costoPromedio | currency: 'USD' }}</b><span>costo promedio por mantenimiento</span></div>
+    </div>
+
+    <section class="tarjeta bloque">
+      <h2>Gasto por mes</h2>
+      <bm-gasto-mensual [datos]="h.resumen.porMes" />
+    </section>
+
+    <div class="dos">
+      <section class="tarjeta bloque">
+        <h2>Por pieza</h2>
+        @if (h.resumen.porPieza.length === 0) {
+          <p class="muted">Ningún mantenimiento de estos cambió una pieza del modelo.</p>
+        } @else {
+          <table class="compacta">
+            <thead><tr><th>Pieza</th><th class="num">Cambios</th><th class="num">Por falla</th><th class="num">Duró en promedio</th><th class="num">Gasto</th></tr></thead>
+            <tbody>
+              @for (p of h.resumen.porPieza; track p.piezaId) {
+                <tr>
+                  <td>{{ p.nombre }}</td>
+                  <td class="num">{{ p.cambios }}</td>
+                  <td class="num">{{ p.fallas }}</td>
+                  <td class="num">{{ p.vidaPromedio != null ? (p.vidaPromedio | number: '1.0-0') + ' km' : '—' }}</td>
+                  <td class="num">{{ p.gasto | currency: 'USD' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr><td colspan="4">Otros arreglos (sin pieza del modelo)</td><td class="num">{{ gastoOtros() | currency: 'USD' }}</td></tr>
+              <tr class="total"><td colspan="4">Total</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
+            </tfoot>
+          </table>
+          <a class="mas" routerLink="/panel/modelo">Ver qué aprendió el modelo de estos datos</a>
+        }
+      </section>
+
+      <section class="tarjeta bloque">
+        <h2>Por bus</h2>
+        <table class="compacta">
+          <thead><tr><th>Bus</th><th class="num">Mantenimientos</th><th class="num">Gasto</th></tr></thead>
+          <tbody>
+            @for (b of h.resumen.porBus; track b.busId) {
+              <tr>
+                <td>
+                  @if (b.activo) { <a [routerLink]="['/panel/buses', b.busId]">{{ b.codigo }}</a> } @else { {{ b.codigo }} <small class="muted">(dado de baja)</small> }
+                </td>
+                <td class="num">{{ b.cantidad }}</td>
+                <td class="num">{{ b.gasto | currency: 'USD' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="bloque">
+      <h2>Detalle</h2>
+      <div class="tabla">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Bus</th><th>Tipo</th><th>Pieza</th><th>Qué se hizo</th><th>Repuesto</th><th class="num">Km del bus</th><th class="num">Duró la pieza</th><th class="num">Costo</th></tr>
+          </thead>
+          <tbody>
+            @for (m of h.items; track m.id) {
+              <tr>
+                <td>{{ m.fecha | date: 'd MMM y' }}</td>
+                <td>{{ m.bus.codigo }}</td>
+                <td><span class="tipo" [class.corr]="m.tipo === 'CORRECTIVO'">{{ m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}</span></td>
+                <td>{{ m.pieza?.nombre || '—' }}</td>
+                <td>{{ m.descripcion }}</td>
+                <td>{{ m.repuesto || '—' }}</td>
+                <td class="num">{{ m.kmBus | number: '1.0-0' }}</td>
+                <td class="num">{{ m.kmPieza != null ? (m.kmPieza | number: '1.0-0') + ' km' : '—' }}</td>
+                <td class="num">{{ m.costo | currency: 'USD' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr><td colspan="8">Subtotal preventivos ({{ h.resumen.preventivos.cantidad }})</td><td class="num">{{ h.resumen.preventivos.gasto | currency: 'USD' }}</td></tr>
+            <tr><td colspan="8">Subtotal correctivos ({{ h.resumen.correctivos.cantidad }})</td><td class="num">{{ h.resumen.correctivos.gasto | currency: 'USD' }}</td></tr>
+            <tr class="total"><td colspan="8">Total ({{ h.resumen.cantidad }})</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  }
+} @else if (!error()) {
+  <p class="muted">Cargando…</p>
+}

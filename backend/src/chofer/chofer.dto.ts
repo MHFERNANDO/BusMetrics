@@ -19,3 +19,8 @@ export class FinalizarTurnoDto {
 export class ReporteDto {
   @IsEnum(Sintoma) sintoma!: Sintoma;
 }
+
+export class MarcarVueltaDto {
+  /** Número de vuelta de la hoja (1 = la primera). */
+  @IsInt() @Min(1) @Max(40) vuelta!: number;
+}

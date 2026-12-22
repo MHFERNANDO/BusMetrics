@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { AuthService } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PlanService } from '../plan/plan.service';
 import { RiesgoService } from '../riesgo/riesgo.service';
 import {
   AjustarPiezaDto, CrearBusDto, CrearChoferDto, CrearMantenimientoDto, EditarBusDto, EditarChoferDto,
@@ -9,7 +10,7 @@ import {
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService, private riesgo: RiesgoService) {}
+  constructor(private prisma: PrismaService, private riesgo: RiesgoService, private plan: PlanService) {}
 
   // ---------- Flota ----------
 
@@ -39,18 +40,23 @@ export class AdminService {
         include: { chofer: { select: { nombre: true } } },
       }),
       this.prisma.mantenimiento.findMany({
-        where: { busId }, orderBy: { fecha: 'desc' }, take: 50,
+        where: { busId }, orderBy: { fecha: 'desc' }, take: 200,
         include: { pieza: { select: { nombre: true } }, registradoPor: { select: { nombre: true } } },
       }),
       this.prisma.turno.findMany({
         where: { busId }, orderBy: { inicio: 'desc' }, take: 15,
-        include: { chofer: { select: { nombre: true } } },
+        include: {
+          chofer: { select: { nombre: true } },
+          hojaRuta: { select: { ruta: true, vueltas: true } },
+          marcas: { orderBy: { vuelta: 'asc' } },
+        },
       }),
     ]);
-    return { ...this.riesgo.calcular(bus), activo: bus.activo, reportes, mantenimientos, turnos };
+    return { ...(await this.riesgo.salud(bus)), activo: bus.activo, reportes, mantenimientos, turnos };
   }
 
   async crearBus(empresaId: number, dto: CrearBusDto) {
+    await this.plan.verificarCupo(empresaId);
     const kmTotal = dto.kmTotal ?? 0;
     const piezas = await this.prisma.pieza.findMany();
     const inicial = new Map((dto.piezas ?? []).map((p) => [p.piezaId, p.kmDesdeCambio]));
@@ -74,7 +80,9 @@ export class AdminService {
   }
 
   async editarBus(empresaId: number, busId: number, dto: EditarBusDto) {
-    await this.busDeEmpresa(empresaId, busId);
+    const actual = await this.busDeEmpresa(empresaId, busId);
+    // Volver a activar un bus ocupa un cupo del plan
+    if (dto.activo === true && !actual.activo) await this.plan.verificarCupo(empresaId);
     try {
       return await this.prisma.bus.update({
         where: { id: busId },
@@ -158,12 +166,17 @@ export class AdminService {
     const bus = await this.busDeEmpresa(empresaId, dto.busId);
     const pieza = dto.piezaId ? await this.prisma.pieza.findUnique({ where: { id: dto.piezaId } }) : null;
     if (dto.piezaId && !pieza) throw new BadRequestException('Esa pieza no existe');
+    // Cuántos km duró la pieza que se está cambiando: es el dato con el que aprende el modelo
+    const actual = pieza
+      ? await this.prisma.busPieza.findUnique({ where: { busId_piezaId: { busId: bus.id, piezaId: pieza.id } } })
+      : null;
+    const kmPieza = actual ? Math.max(0, bus.kmTotal - actual.kmAlCambio) : null;
 
     return this.prisma.$transaction(async (tx) => {
       const m = await tx.mantenimiento.create({
         data: {
           busId: bus.id, piezaId: pieza?.id, tipo: dto.tipo, descripcion: dto.descripcion.trim(),
-          repuesto: dto.repuesto?.trim(), costo: dto.costo, kmBus: bus.kmTotal, registradoPorId: usuarioId,
+          repuesto: dto.repuesto?.trim(), costo: dto.costo, kmBus: bus.kmTotal, kmPieza, registradoPorId: usuarioId,
         },
       });
       if (pieza) {

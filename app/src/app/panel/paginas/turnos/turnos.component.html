@@ -1,0 +1,214 @@
+<div class="cabecera">
+  <div>
+    <h1>Turnos de la cooperativa</h1>
+    <p class="muted">Suba la foto de las hojas que le entregan en la oficina. Cada chofer ve sus turnos en la app.</p>
+  </div>
+  @if (semana() && !borrador()) {
+    <label class="btn subir" [class.ocupado]="leyendo()">
+      {{ leyendo() ? 'Leyendo la foto…' : 'Subir foto de las hojas' }}
+      <input type="file" accept="image/*" (change)="subirFoto($event)" [disabled]="leyendo()" hidden>
+    </label>
+  }
+</div>
+
+@if (buses().length === 0) {
+  <p class="muted">Primero agregue un bus para cargarle sus turnos.</p>
+}
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (aviso()) {
+  <p class="ok" role="status">{{ aviso() }}</p>
+}
+
+@if (semana(); as s) {
+  <div class="controles tarjeta">
+    <div>
+      <label for="bus">Bus</label>
+      <select id="bus" [ngModel]="busId()" (ngModelChange)="elegirBus($event)">
+        @for (b of buses(); track b.id) {
+          <option [ngValue]="b.id">{{ b.codigo }}{{ b.linea ? ' · ' + b.linea : '' }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="planta">Chofer de planta</label>
+      <select id="planta" [ngModel]="s.bus.choferPlantaId ?? null" (ngModelChange)="cambiarPlanta($event)">
+        <option [ngValue]="null">Ninguno (asigno por día)</option>
+        @for (c of choferesActivos(); track c.id) {
+          <option [ngValue]="c.id">{{ c.nombre }}</option>
+        }
+      </select>
+      <small class="muted">Maneja todos los días que no tengan otro chofer.</small>
+    </div>
+  </div>
+}
+
+@if (borrador(); as hojas) {
+  <section class="editor">
+    <div class="cabecera">
+      <h2>{{ foto() ? 'Revise lo que leímos de la foto' : 'Turno' }}</h2>
+      <div class="acciones">
+        <button class="btn claro" type="button" (click)="cancelarBorrador()" [disabled]="guardando()">Cancelar</button>
+        <button class="btn" type="button" (click)="guardarBorrador()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : hojas.length === 1 ? 'Guardar turno' : 'Guardar ' + hojas.length + ' turnos' }}
+        </button>
+      </div>
+    </div>
+
+    @if (foto()) {
+      <p class="muted">Compare cada hora con la foto. Si un número se leyó mal, corríjalo aquí antes de guardar.</p>
+      @if (avisoFoto()) {
+        <p class="alerta" role="alert">{{ avisoFoto() }}</p>
+      }
+      <a class="foto" [href]="foto()" target="_blank" rel="noopener">
+        <img [src]="foto()" alt="Foto de las hojas de turnos">
+        <span>Ver la foto en grande</span>
+      </a>
+    }
+
+    @for (h of hojas; track $index; let i = $index) {
+      <article class="tarjeta hoja">
+        <div class="hoja-cabecera">
+          <div>
+            <label [for]="'fecha' + i">Día</label>
+            <input [id]="'fecha' + i" type="date" [(ngModel)]="h.fecha">
+          </div>
+          <div class="crece">
+            <label [for]="'ruta' + i">Ruta</label>
+            <input [id]="'ruta' + i" [(ngModel)]="h.ruta" placeholder="Ej: Salesianos – Gapal (Línea 22)" [disabled]="h.descansa">
+          </div>
+          <label class="check">
+            <input type="checkbox" [(ngModel)]="h.descansa"> Descansa
+          </label>
+          @if (hojas.length > 1) {
+            <button class="link" type="button" (click)="quitarDia(i)">Quitar día</button>
+          }
+        </div>
+
+        @if (!h.descansa) {
+          <div class="tabla">
+            <table class="horas">
+              <thead>
+                <tr>
+                  <th>Vuelta</th>
+                  @for (p of h.paradas; track $index; let j = $index) {
+                    <th>
+                      <input class="parada" [(ngModel)]="h.paradas[j]" [attr.aria-label]="'Parada ' + (j + 1)">
+                      <button class="x" type="button" (click)="quitarParada(h, j)" [attr.aria-label]="'Quitar parada ' + (j + 1)">×</button>
+                    </th>
+                  }
+                  <th><button class="link" type="button" (click)="agregarParada(h)">+ Parada</button></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (v of h.vueltas; track $index; let k = $index) {
+                  <tr>
+                    <td class="num">{{ k + 1 }}</td>
+                    @for (hora of v; track $index; let j = $index) {
+                      <td>
+                        <input class="hora" [(ngModel)]="v[j]" inputmode="numeric" placeholder="--:--"
+                               [attr.aria-label]="'Vuelta ' + (k + 1) + ', ' + h.paradas[j]">
+                      </td>
+                    }
+                    <td><button class="x" type="button" (click)="quitarVuelta(h, k)" [attr.aria-label]="'Quitar vuelta ' + (k + 1)">×</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <button class="btn chico claro" type="button" (click)="agregarVuelta(h)">+ Vuelta</button>
+        }
+
+        <label [for]="'nota' + i">Nota (opcional)</label>
+        <input [id]="'nota' + i" [(ngModel)]="h.nota" placeholder="Ej: Sale 6:38 de la Y">
+      </article>
+    }
+  </section>
+} @else if (semana(); as s) {
+  <div class="semana-nav">
+    <button class="btn chico claro" type="button" (click)="moverSemana(-1)">← Semana anterior</button>
+    <strong>{{ desde() | date: 'd MMM':'UTC' }} al {{ fin() | date: 'd MMM y':'UTC' }}</strong>
+    <button class="btn chico claro" type="button" (click)="moverSemana(1)">Semana siguiente →</button>
+    <button class="link" type="button" (click)="irAHoy()">Esta semana</button>
+  </div>
+
+  <ul class="dias">
+    @for (d of dias(); track d.fecha) {
+      <li [class.hoy]="d.fecha === hoy" [class.vacio]="!d.hoja">
+        <div class="fila">
+          <div class="fecha">
+            <b>{{ d.fecha | date: 'EEEE':'UTC' }}</b>
+            <small>{{ d.fecha | date: 'd MMM':'UTC' }}{{ d.fecha === hoy ? ' · hoy' : '' }}</small>
+          </div>
+
+          <div class="ruta">
+            @if (!d.hoja) {
+              <span class="muted">Sin turno cargado</span>
+            } @else if (d.hoja.descansa) {
+              <b>Descansa</b>
+            } @else {
+              <b>{{ d.hoja.ruta }}</b>
+              <small>{{ d.hoja.vueltas.length }} {{ d.hoja.vueltas.length === 1 ? 'vuelta' : 'vueltas' }} · {{ resumenHoras(d.hoja) }}</small>
+            }
+          </div>
+
+          @if (d.hoja && !d.hoja.descansa) {
+            <select class="chofer" [ngModel]="d.hoja.choferId ?? null" (ngModelChange)="cambiarChoferDia(d.hoja, $event)"
+                    [attr.aria-label]="'Chofer del ' + d.fecha">
+              <option [ngValue]="null">{{ plantaNombre() ? plantaNombre() + ' (de planta)' : 'Sin chofer asignado' }}</option>
+              @for (c of choferesActivos(); track c.id) {
+                @if (c.id !== s.bus.choferPlantaId) {
+                  <option [ngValue]="c.id">{{ c.nombre }}</option>
+                }
+              }
+            </select>
+          } @else {
+            <span></span>
+          }
+
+          <div class="acciones">
+            @if (d.hoja && !d.hoja.descansa) {
+              <button class="link" type="button" (click)="abierto.set(abierto() === d.fecha ? null : d.fecha)">
+                {{ abierto() === d.fecha ? 'Ocultar horas' : 'Ver horas' }}
+              </button>
+            }
+            <button class="link" type="button" (click)="editar(d)">{{ d.hoja ? 'Editar' : 'Llenar a mano' }}</button>
+            @if (d.hoja) {
+              <button class="link gris" type="button" (click)="borrar(d.hoja)">Borrar</button>
+            }
+          </div>
+        </div>
+
+        @if (d.hoja && abierto() === d.fecha) {
+          <div class="tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vuelta</th>
+                  @for (p of d.hoja.paradas; track $index) {
+                    <th>{{ p }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (v of d.hoja.vueltas; track $index; let k = $index) {
+                  <tr>
+                    <td class="num">{{ k + 1 }}</td>
+                    @for (hora of v; track $index) {
+                      <td>{{ hora || '—' }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (d.hoja.nota) {
+            <p class="muted chico">{{ d.hoja.nota }}</p>
+          }
+        }
+      </li>
+    }
+  </ul>
+}

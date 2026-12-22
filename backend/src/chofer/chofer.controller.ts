@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { Roles, UsuarioActual, UsuarioSesion } from '../common/decoradores';
-import { FinalizarTurnoDto, IniciarTurnoDto, ReporteDto, SumarKmDto } from './chofer.dto';
+import { FinalizarTurnoDto, IniciarTurnoDto, MarcarVueltaDto, ReporteDto, SumarKmDto } from './chofer.dto';
 import { ChoferService } from './chofer.service';
 
 @Roles('CHOFER')
@@ -26,6 +26,11 @@ export class ChoferController {
   @Post('turnos/:id/km')
   km(@UsuarioActual() u: UsuarioSesion, @Param('id', ParseIntPipe) id: number, @Body() dto: SumarKmDto) {
     return this.chofer.sumarKm(u, id, dto);
+  }
+
+  @Post('turnos/:id/vueltas')
+  marcar(@UsuarioActual() u: UsuarioSesion, @Param('id', ParseIntPipe) id: number, @Body() dto: MarcarVueltaDto) {
+    return this.chofer.marcarVuelta(u, id, dto.vuelta);
   }
 
   @Post('turnos/:id/fin')

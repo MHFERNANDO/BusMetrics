@@ -1,0 +1,25 @@
+.intro { margin: 6px 0 20px; max-width: 70ch; }
+.pasos { list-style: none; counter-reset: paso; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pasos li { counter-increment: paso; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.pasos h3 { font-size: .98rem; color: var(--navy); margin-bottom: 6px; }
+.pasos h3::before { content: counter(paso) '. '; color: var(--red); }
+.pasos p { font-size: .88rem; margin-bottom: 8px; }
+.formula { font-family: "Times New Roman", serif; font-size: .98rem !important; line-height: 1.5; background: var(--sky); border-radius: 8px; padding: 8px 10px; color: var(--navy); overflow-wrap: anywhere; }
+.subtitulo { margin: 0 0 12px; }
+.piezas { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+.pieza { display: flex; flex-direction: column; gap: 10px; }
+.pieza-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.pieza h3 { font-size: 1.05rem; }
+.confianza { font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--sky); color: var(--navy); }
+.confianza.media { background: #e3effc; color: #1757ac; }
+.confianza.alta { background: #dcf3e3; color: #166534; }
+.confianza.baja { background: var(--yellow-soft); color: #7a5300; }
+.datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.datos .ancho { grid-column: 1 / -1; }
+.datos dt { font-size: .78rem; color: var(--muted); }
+.datos dd { margin: 2px 0 0; font-weight: 600; }
+.datos dd small { display: block; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.nota { margin-top: 18px; max-width: 75ch; }
+.nota a { color: var(--red-dark); font-weight: 600; }
+@media (max-width: 1100px) { .pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .pasos, .datos { grid-template-columns: 1fr; } .piezas { grid-template-columns: 1fr; } }

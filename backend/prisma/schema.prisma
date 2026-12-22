@@ -22,6 +22,11 @@ enum Sintoma {
   TODO_NORMAL
 }
 
+enum EstadoPlan {
+  PENDIENTE_PAGO
+  ACTIVO
+}
+
 enum TipoMantenimiento {
   PREVENTIVO
   CORRECTIVO
@@ -29,11 +34,14 @@ enum TipoMantenimiento {
 
 /// Cooperativa u operadora. Todo lo demás cuelga de una empresa (multi-cliente).
 model Empresa {
-  id        Int       @id @default(autoincrement())
-  nombre    String
-  creadoEn  DateTime  @default(now())
-  usuarios  Usuario[]
-  buses     Bus[]
+  id         Int        @id @default(autoincrement())
+  nombre     String
+  /// La suscripción se cobra por bus: cuántos buses activos cubre el plan.
+  busesPlan  Int        @default(1)
+  planEstado EstadoPlan @default(PENDIENTE_PAGO)
+  creadoEn   DateTime   @default(now())
+  usuarios   Usuario[]
+  buses      Bus[]
 }
 
 model Usuario {
@@ -48,6 +56,8 @@ model Usuario {
   turnos         Turno[]
   reportes       Reporte[]
   mantenimientos Mantenimiento[]
+  busesPlanta    Bus[]           @relation("ChoferPlanta")
+  hojasRuta      HojaRuta[]      @relation("HojaChofer")
   creadoEn       DateTime        @default(now())
 }
 
@@ -64,6 +74,10 @@ model Bus {
   turnos         Turno[]
   reportes       Reporte[]
   mantenimientos Mantenimiento[]
+  /// Chofer que maneja el bus todo el año. Se usa en los días sin chofer asignado.
+  choferPlantaId Int?
+  choferPlanta   Usuario?        @relation("ChoferPlanta", fields: [choferPlantaId], references: [id])
+  hojasRuta      HojaRuta[]
   creadoEn       DateTime        @default(now())
 
   @@unique([empresaId, codigo])
@@ -110,8 +124,25 @@ model Turno {
   kmDiferencia   Float?                   // (odometroFin - odometroInicio) - kmRecorridos
   registros      RegistroKm[]
   reportes       Reporte[]
+  /// Turno de la cooperativa con el que se abrió (la app solo deja empezar si hay uno asignado hoy)
+  hojaRutaId     Int?
+  hojaRuta       HojaRuta?    @relation(fields: [hojaRutaId], references: [id], onDelete: SetNull)
+  marcas         MarcaVuelta[]
 
   @@index([choferId, fin])
+}
+
+/// Momento real en que el chofer salió en cada vuelta del turno de la cooperativa.
+model MarcaVuelta {
+  id         Int      @id @default(autoincrement())
+  turnoId    Int
+  turno      Turno    @relation(fields: [turnoId], references: [id], onDelete: Cascade)
+  vuelta     Int      // 1 = primera vuelta de la hoja
+  salida     DateTime @default(now())
+  /// Minutos frente a la hora programada (positivo = salió tarde)
+  retrasoMin Int?
+
+  @@unique([turnoId, vuelta])
 }
 
 /// Cada envío de kilómetros desde el celular (para trazabilidad y auditoría).
@@ -154,7 +185,34 @@ model Mantenimiento {
   repuesto        String?
   costo           Decimal           @db.Decimal(10, 2)
   kmBus           Float
+  /// Km que duró la pieza cambiada (desde su cambio anterior). Es el dato con el que aprende el modelo.
+  kmPieza         Float?
   fecha           DateTime          @default(now())
   registradoPorId Int
   registradoPor   Usuario           @relation(fields: [registradoPorId], references: [id])
+
+  @@index([busId, fecha])
+}
+
+/// Turno que la cooperativa le da a un bus para un día: ruta, vueltas y horas de paso.
+/// Sale de la hoja impresa que el propietario retira en la oficina.
+model HojaRuta {
+  id            Int      @id @default(autoincrement())
+  busId         Int
+  bus           Bus      @relation(fields: [busId], references: [id], onDelete: Cascade)
+  fecha         DateTime @db.Date
+  ruta          String   // Ej: Salesianos – Gapal (Línea 22)
+  descansa      Boolean  @default(false)
+  paradas       String[] // Encabezados de la hoja, en orden: Salesianos, Av. Loja, ..., Gapal
+  vueltas       Json     // Una lista de horas por vuelta, alineada con paradas: [["6:38","7:28",...], ...]
+  /// Chofer de ese día. Vacío = chofer de planta del bus.
+  choferId      Int?
+  chofer        Usuario? @relation("HojaChofer", fields: [choferId], references: [id])
+  nota          String?
+  turnos        Turno[]
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([busId, fecha])
+  @@index([choferId, fecha])
 }

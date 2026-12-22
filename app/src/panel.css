@@ -1,0 +1,40 @@
+/* Estilos del panel del propietario. Todo va dentro de .bm-panel para no tocar las pantallas del chofer. */
+:root { --navy: #0B172D; --ink: #1b2740; --muted: #5a6478;
+  --red: #C8102E; --red-dark: #9d0c24; --yellow: #F5B82E; --yellow-soft: #FFE7A8;
+  --sky: #EAF1FA; --line: #e2e6ee; --green: #16a34a; --bg: #f6f8fb; }
+.bm-panel * { box-sizing: border-box; margin: 0; }
+.bm-panel { font-family: "Figtree", system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; font-size: 16px; }
+.bm-panel h1 { font-size: 1.8rem; color: var(--navy); }
+.bm-panel h2 { font-size: 1.15rem; color: var(--navy); margin-bottom: 12px; }
+.bm-panel :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.bm-panel .muted { color: var(--muted); }
+.bm-panel .chico { font-size: .85rem; }
+.bm-panel .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.bm-panel .btn { display: inline-block; background: var(--red); color: #fff; font-family: inherit; font-weight: 600; font-size: 1rem; padding: 11px 20px; border-radius: 999px; border: 0; cursor: pointer; text-decoration: none; }
+.bm-panel .btn:hover { background: var(--red-dark); }
+.bm-panel .btn:disabled { opacity: .6; cursor: default; }
+.bm-panel .btn.chico { padding: 7px 14px; font-size: .88rem; }
+.bm-panel .btn.claro { background: var(--sky); color: var(--navy); }
+.bm-panel .btn.claro:hover { background: #dbe7f6; }
+.bm-panel .link { background: none; border: 0; padding: 0; font: inherit; color: var(--red-dark); font-weight: 600; cursor: pointer; text-decoration: underline; }
+.bm-panel label { display: block; font-weight: 600; font-size: .92rem; margin: 14px 0 6px; }
+.bm-panel input, .bm-panel select { width: 100%; padding: 10px 12px; border: 1.5px solid #cdd5e2; border-radius: 10px; font: inherit; background: #fff; color: var(--ink); }
+.bm-panel input:focus, .bm-panel select:focus { border-color: var(--navy); outline: none; }
+.bm-panel .tarjeta { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+.bm-panel .tarjeta label:first-of-type { margin-top: 0; }
+.bm-panel .tarjeta .btn { margin-top: 16px; }
+.bm-panel .error { color: var(--red); font-weight: 600; margin: 12px 0; }
+.bm-panel .ok { color: var(--green); font-weight: 600; margin: 12px 0; }
+.bm-panel .chip { display: inline-block; background: #fdeaed; color: var(--red-dark); font-weight: 700; font-size: .8rem; padding: 3px 10px; border-radius: 999px; }
+.bm-panel .semaforo { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--green); flex: none; }
+.bm-panel .semaforo.preventivo { background: var(--yellow); }
+.bm-panel .semaforo.critico { background: var(--red); box-shadow: 0 0 0 4px rgba(200, 16, 46, .18); }
+.bm-panel .semaforo.grande { width: 18px; height: 18px; }
+.bm-panel .barra { display: block; height: 8px; background: var(--sky); border-radius: 99px; overflow: hidden; }
+.bm-panel .barra i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+.bm-panel .barra i.preventivo { background: var(--yellow); }
+.bm-panel .barra i.critico { background: var(--red); }
+.bm-panel .tabla { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.bm-panel table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.bm-panel th { text-align: left; background: var(--sky); color: var(--navy); padding: 10px 12px; font-weight: 600; white-space: nowrap; }
+.bm-panel td { padding: 10px 12px; border-top: 1px solid var(--line); }

@@ -9,6 +9,7 @@ out-tsc/
 .vscode/*
 !.vscode/extensions.json
 # Capacitor (se genera con "npx cap add android")
-chofer/android/app/build/
-chofer/android/.gradle/
-chofer/android/local.properties
+app/android/app/build/
+app/android/.gradle/
+app/android/local.properties
+*.tsbuildinfo

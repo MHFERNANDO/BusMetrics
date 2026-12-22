@@ -1,0 +1,94 @@
+<h1>Modelo predictivo</h1>
+<p class="muted intro">
+  Así calcula BusMetrics la probabilidad de que cada pieza falle, y lo que ya aprendió de los mantenimientos de su flota.
+</p>
+
+<ol class="pasos">
+  <li>
+    <h3>Desgaste por kilómetros</h3>
+    <p>Cada pieza sigue una curva de Weibull: la probabilidad de haber fallado sube con los km de uso.</p>
+    <p class="formula">F(t) = 1 − e<sup>−(t/η)<sup>β</sup></sup></p>
+    <p class="chico muted">β indica qué tan rápido se acelera el desgaste. η es la vida característica: a esos km ya falló el 63 % de las piezas.</p>
+  </li>
+  <li>
+    <h3>Aprende de su taller</h3>
+    <p>Cada vez que se cambia una pieza se guardan los km que duró. Si falló (correctivo) cuenta como falla; si se cambió antes (preventivo), cuenta como que aguantó al menos esos km.</p>
+    <p class="formula">η = ( (n₀·η₀<sup>β</sup> + Σ tᵢ<sup>β</sup>) / (n₀ + r) )<sup>1/β</sup></p>
+    <p class="chico muted">Bayes conjugado con β fijo: η₀ es el valor del catálogo con peso n₀ = 3, r son las fallas y tᵢ los km que duró cada pieza.</p>
+  </li>
+  <li>
+    <h3>Escucha al chofer</h3>
+    <p>Si el chofer reporta un síntoma (vibración al frenar, fuga de aire), la probabilidad se corrige con el teorema de Bayes.</p>
+    <p class="formula">P(F | S) = P(S | F)·P(F) / [P(S | F)·P(F) + P(S | ¬F)·(1 − P(F))]</p>
+  </li>
+  <li>
+    <h3>Mira hacia adelante</h3>
+    <p>Con el ritmo de km por día del bus calcula la probabilidad de que falle en los próximos 30 días, sabiendo que hoy funciona.</p>
+    <p class="formula">P(falla antes de t+Δ | sigue bien en t) = 1 − e<sup>(t/η)<sup>β</sup> − ((t+Δ)/η)<sup>β</sup></sup></p>
+  </li>
+</ol>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+<h2 class="subtitulo">Qué aprendió de su flota</h2>
+<div class="piezas">
+  @for (p of piezas(); track p.piezaId) {
+    <article class="tarjeta pieza">
+      <div class="pieza-top">
+        <h3>{{ p.nombre }}</h3>
+        <span class="confianza" [class]="'confianza ' + p.confianza.toLowerCase()">{{ confianzaTexto[p.confianza] }}</span>
+      </div>
+
+      <bm-curva-weibull [beta]="p.beta" [eta]="p.eta" [etaBase]="p.etaBase" [vidas]="p.vidas" />
+
+      <dl class="datos">
+        <div>
+          <dt>Vida característica (η)</dt>
+          <dd>{{ p.eta | number: '1.0-0' }} km <small>catálogo: {{ p.etaBase | number: '1.0-0' }} km</small></dd>
+        </div>
+        <div>
+          <dt>Llega al 70 % a los</dt>
+          <dd>
+            {{ p.km70 | number: '1.0-0' }} km
+            @if (p.confianza !== 'CATALOGO') {
+              <small>{{ cambio(p) >= 0 ? 'aguanta' : 'falla' }} {{ (cambio(p) < 0 ? -cambio(p) : cambio(p)) | percent: '1.0-0' }} {{ cambio(p) >= 0 ? 'más' : 'antes' }} que el catálogo ({{ p.km70Base | number: '1.0-0' }} km)</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Datos de su taller</dt>
+          <dd>
+            @if (p.observaciones === 0) {
+              Todavía ninguno
+              <small>Registre los cambios de esta pieza en la ficha de cada bus</small>
+            } @else {
+              {{ p.observaciones }} {{ p.observaciones === 1 ? 'cambio' : 'cambios' }}, {{ p.fallas }} por falla
+              @if (p.vidaPromedio) { <small>duró en promedio {{ p.vidaPromedio | number: '1.0-0' }} km</small> }
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Forma del desgaste (β)</dt>
+          <dd>{{ p.beta | number: '1.1-1' }} <small>{{ p.beta > 1 ? 'se desgasta con el uso' : 'falla al azar' }}</small></dd>
+        </div>
+        @if (p.sintoma && p.pSintomaFalla != null) {
+          <div class="ancho">
+            <dt>Síntoma que la delata</dt>
+            <dd>
+              {{ sintomaTexto[p.sintoma] }}
+              <small>Aparece en el {{ p.pSintomaFalla | percent: '1.0-0' }} de las fallas y da falsa alarma en el {{ p.pSintomaSinFalla | percent: '1.0-0' }} de las piezas sanas</small>
+            </dd>
+          </div>
+        }
+      </dl>
+    </article>
+  }
+</div>
+
+<p class="muted chico nota">
+  La confianza depende de cuántas fallas reales se han registrado: baja con 1 o 2, media desde 3 y alta desde 8.
+  Mientras haya pocos datos el modelo se queda cerca del catálogo. Vea los registros en
+  <a routerLink="/panel/mantenimientos">Historial de taller</a>.
+</p>
