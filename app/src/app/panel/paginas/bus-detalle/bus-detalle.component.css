@@ -58,3 +58,82 @@ td small.sub { display: block; color: var(--muted); font-size: .8rem; }
 .acciones-bloque { display: flex; gap: 8px; flex-wrap: wrap; }
 tfoot td { font-weight: 700; background: #fafbfd; }
 tfoot tr.total td { border-top: 2px solid var(--navy); background: var(--sky); }
+.subpiezas-bloque {
+  margin-top: 1rem;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 0.75rem;
+}
+
+.subpiezas-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9rem;
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+}
+
+.subpiezas-toggle:hover {
+  background: #f1f5f9;
+}
+
+.critica-label {
+  color: #b45309;
+}
+
+.flecha {
+  transition: transform 0.2s ease;
+  font-size: 1rem;
+}
+
+.flecha.abierta {
+  transform: rotate(180deg);
+}
+.subpiezas-grid {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+}
+
+.subpieza-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.subpieza-card h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.pct.chico {
+  font-size: 1.25rem;
+}
+
+.subpieza-datos {
+  margin-top: 0.5rem;
+  gap: 0.4rem;
+}
+
+
+.subpieza-item small {
+  display: block;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.subpieza-riesgo {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+}
+

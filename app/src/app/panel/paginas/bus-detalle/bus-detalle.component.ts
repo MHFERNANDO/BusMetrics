@@ -26,6 +26,24 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
   guardando = signal(false);
 
   editandoPieza = signal<number | null>(null);
+    piezasAbiertas = signal<Set<number>>(new Set());
+
+  toggleSubPiezas(piezaId: number) {
+    this.piezasAbiertas.update((actual) => {
+      const nuevo = new Set(actual);
+      if (nuevo.has(piezaId)) {
+        nuevo.delete(piezaId);
+      } else {
+        nuevo.add(piezaId);
+      }
+      return nuevo;
+    });
+  }
+
+  estaAbierto(piezaId: number): boolean {
+    return this.piezasAbiertas().has(piezaId);
+  }
+
   kmEdicion = 0;
 
   estadoTexto = ESTADO_TEXTO;

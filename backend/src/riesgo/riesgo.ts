@@ -166,3 +166,52 @@ export function evaluarPieza(
 export function estadoBus(riesgos: number[]): Estado {
   return estadoPorRiesgo(riesgos.length ? Math.max(...riesgos) : 0);
 }
+// ============================================================================
+// EXTENSIÓN: DESGLOSE POR SISTEMA EN SERIE (ej. Sistema de Frenos -> sub-piezas)
+// ============================================================================
+
+export interface SubPiezaEvaluada {
+  clave: string;
+  nombre: string;
+  resultado: ResultadoPieza;
+}
+
+export interface ResultadoSistema {
+  riesgoSistema: number;
+  confiabilidadSistema: number;
+  estado: Estado;
+  subPiezaCritica: SubPiezaEvaluada | null;
+  subPiezas: SubPiezaEvaluada[];
+}
+
+export function evaluarSistemaEnSerie(
+  subPiezas: SubPiezaEvaluada[],
+): ResultadoSistema {
+  if (subPiezas.length === 0) {
+    return {
+      riesgoSistema: 0,
+      confiabilidadSistema: 1,
+      estado: 'OPTIMO',
+      subPiezaCritica: null,
+      subPiezas: [],
+    };
+  }
+
+  const confiabilidadSistema = subPiezas.reduce(
+    (acc, sp) => acc * (1 - sp.resultado.riesgo),
+    1,
+  );
+  const riesgoSistema = 1 - confiabilidadSistema;
+
+  const subPiezaCritica = [...subPiezas].sort(
+    (a, b) => b.resultado.riesgo - a.resultado.riesgo,
+  )[0];
+
+  return {
+    riesgoSistema,
+    confiabilidadSistema,
+    estado: estadoPorRiesgo(riesgoSistema),
+    subPiezaCritica,
+    subPiezas,
+  };
+}

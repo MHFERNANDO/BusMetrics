@@ -32,6 +32,10 @@ export interface SaludPieza {
   riesgoProximo: number;
   diasRestantes: number | null;
   modelo: AjusteEta;
+  sistemaPadreId?: number | null;
+  subPiezas?: SaludPieza[];
+  subPiezaCritica?: { clave: string; nombre: string; riesgo: number } | null;
+
 }
 
 export type Confianza = 'CATALOGO' | 'BAJA' | 'MEDIA' | 'ALTA';

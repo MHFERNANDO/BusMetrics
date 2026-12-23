@@ -45,8 +45,16 @@
             <p class="sintoma">Sube por el reporte del chofer. Sin reporte sería {{ p.riesgoBase | percent: '1.0-0' }}.</p>
           }
 
-          <bm-curva-weibull [beta]="p.beta" [eta]="p.eta" [etaBase]="p.modelo.etaBase" [kmUso]="p.kmUso"
-                            [riesgo]="p.riesgo" [horizonteKm]="p.horizonteKm" [horizonteDias]="p.horizonteDias" />
+                    @if (!p.subPiezas?.length) {
+            <bm-curva-weibull [beta]="p.beta" [eta]="p.eta" [etaBase]="p.modelo.etaBase" [kmUso]="p.kmUso"
+                              [riesgo]="p.riesgo" [horizonteKm]="p.horizonteKm" [horizonteDias]="p.horizonteDias" />
+          } @else {
+            <p class="muted chico">
+              Riesgo combinado en serie de {{ p.subPiezas!.length }} sub-piezas.
+              Despliegue abajo para ver la curva Weibull de cada componente.
+            </p>
+          }
+
 
           <dl class="datos">
             <div>
@@ -95,6 +103,91 @@
               </dd>
             </div>
           </dl>
+
+          @if (p.subPiezas?.length) {
+            <div class="subpiezas-bloque">
+              <button
+                type="button"
+                class="subpiezas-toggle"
+                (click)="toggleSubPiezas(p.piezaId)"
+                [attr.aria-expanded]="estaAbierto(p.piezaId)">
+                <span>
+                  Ver desglose ({{ p.subPiezas!.length }} sub-piezas)
+                  @if (p.subPiezaCritica; as c) {
+                    · <b class="critica-label">Crítica: {{ c.nombre }} ({{ c.riesgo | percent: '1.0-0' }})</b>
+                  }
+                </span>
+                <span class="flecha" [class.abierta]="estaAbierto(p.piezaId)">▾</span>
+              </button>
+
+              @if (estaAbierto(p.piezaId)) {
+                <div class="subpiezas-grid">
+                  @for (sp of p.subPiezas; track sp.piezaId) {
+                    <article class="subpieza-card" [class]="sp.estado.toLowerCase()">
+                      <div class="pieza-top">
+                        <div>
+                          <h4>{{ sp.nombre }}</h4>
+                          <span class="chip-estado" [class]="'chip-estado ' + sp.estado.toLowerCase()">
+                            <span class="semaforo" [class]="sp.estado.toLowerCase()"></span>{{ estadoTexto[sp.estado] }}
+                          </span>
+                        </div>
+                        <div class="pct-caja">
+                          <b class="pct chico" [class]="sp.estado.toLowerCase()">{{ sp.riesgo | percent: '1.0-0' }}</b>
+                          <small>falla hoy</small>
+                        </div>
+                      </div>
+
+                      <bm-curva-weibull
+                        [beta]="sp.beta"
+                        [eta]="sp.eta"
+                        [etaBase]="sp.modelo.etaBase"
+                        [kmUso]="sp.kmUso"
+                        [riesgo]="sp.riesgo"
+                        [horizonteKm]="sp.horizonteKm"
+                        [horizonteDias]="sp.horizonteDias" />
+
+                      <dl class="datos subpieza-datos">
+                        <div>
+                          <dt>Próximos {{ sp.horizonteDias ? sp.horizonteDias + ' días' : (sp.horizonteKm | number: '1.0-0') + ' km' }}</dt>
+                          <dd [class.alto]="sp.riesgoProximo >= 0.4">{{ sp.riesgoProximo | percent: '1.0-0' }}</dd>
+                        </div>
+                        <div>
+                                                  <div>
+                          <dt>Llega al 70 % (hoy {{ sp.riesgo | percent: '1.0-0' }})</dt>
+                          <dd>
+                            @if (sp.kmRestantes <= 0) {
+                              Ya llegó ({{ sp.riesgo | percent: '1.0-0' }})
+                            } @else if (sp.diasRestantes != null) {
+                              {{ sp.riesgo | percent: '1.0-0' }} · En ~{{ sp.diasRestantes | number: '1.0-0' }} días ({{ sp.kmRestantes | number: '1.0-0' }} km)
+                            } @else {
+                              {{ sp.riesgo | percent: '1.0-0' }} · En ~{{ sp.kmRestantes | number: '1.0-0' }} km
+                            }
+                          </dd>
+                        </div>
+
+                          <dd>
+                            @if (sp.kmRestantes <= 0) {
+                              Ya llegó
+                            } @else {
+                              En ~{{ sp.kmRestantes | number: '1.0-0' }} km
+                            }
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Uso</dt>
+                          <dd>{{ sp.kmUso | number: '1.0-0' }} km</dd>
+                        </div>
+                        <div>
+                          <dt>η actual</dt>
+                          <dd>{{ sp.eta | number: '1.0-0' }} km</dd>
+                        </div>
+                      </dl>
+                    </article>
+                  }
+                </div>
+              }
+            </div>
+          }
         </article>
       }
     </div>
@@ -214,7 +307,7 @@
     }
   </section>
 
-    <section class="bloque">
+  <section class="bloque">
     <h2>Últimos turnos</h2>
     @if (b.turnos.length === 0) {
       <p class="muted">Ningún chofer ha manejado este bus con la app todavía.</p>

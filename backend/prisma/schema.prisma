@@ -85,17 +85,26 @@ model Bus {
 
 /// Catálogo de subsistemas con sus parámetros de Weibull y de Bayes.
 model Pieza {
-  id               Int             @id @default(autoincrement())
-  clave            String          @unique // FRENOS, VALVULAS_AIRE, EMBRAGUE, NEUMATICOS_DEL
+  id               Int      @id @default(autoincrement())
+  clave            String   @unique
   nombre           String
-  beta             Float           // Forma (β)
-  eta              Float           // Vida característica en km (η)
-  sintoma          Sintoma?        // Síntoma del chofer que delata esta pieza
-  pSintomaFalla    Float?          // P(S | F): sensibilidad
-  pSintomaSinFalla Float?          // P(S | ¬F): falsa alarma
-  buses            BusPieza[]
+  beta             Float
+  eta              Float
+  sintoma          Sintoma?
+  pSintomaFalla    Float?
+  pSintomaSinFalla Float?
+  pesoCritico      Float    @default(1.0)
+
+  sistemaPadreId   Int?
+  sistemaPadre     Pieza?   @relation("SubPiezas", fields: [sistemaPadreId], references: [id])
+  subPiezas        Pieza[]  @relation("SubPiezas")
+
+  busPiezas        BusPieza[]
   mantenimientos   Mantenimiento[]
 }
+
+
+
 
 /// Estado de cada pieza en cada bus: desde qué kilometraje del bus lleva puesta.
 model BusPieza {
