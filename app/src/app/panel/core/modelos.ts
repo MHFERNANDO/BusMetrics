@@ -205,4 +205,5 @@ export interface PlanResumen {
   precioMensual: number;
   totalPrimerMes: number;
   totalMensual: number;
+  tramos: { desde: number; precio: number }[];
 }

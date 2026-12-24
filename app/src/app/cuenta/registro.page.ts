@@ -7,7 +7,7 @@ import { environment } from '../../environments/environment';
 import { AuthService } from '../compartido/auth.service';
 import { mensajeError } from '../compartido/errores';
 import { DatosRegistro } from '../compartido/modelos';
-import { ResumenPlanComponent } from '../compartido/resumen-plan.component';
+import { PRIMER_MES_RESPALDO, ResumenPlanComponent, TramoPrecio, TRAMOS_RESPALDO } from '../compartido/resumen-plan.component';
 
 /** Alta de un propietario: sus datos, cuántos buses va a registrar y la vista de pago (sin cobro por ahora). */
 @Component({
@@ -58,7 +58,7 @@ import { ResumenPlanComponent } from '../compartido/resumen-plan.component';
           <h1>Pago de su plan</h1>
           <p class="muted">{{ datos.empresa }} · {{ datos.email }}</p>
 
-          <bm-resumen-plan [buses]="datos.buses" [precioPrimerMes]="precioPrimerMes()" [precioMensual]="precioMensual()" />
+          <bm-resumen-plan [buses]="datos.buses" [precioPrimerMes]="precioPrimerMes()" [tramos]="tramos()" />
 
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
@@ -100,19 +100,19 @@ export class RegistroPage implements OnInit {
   paso = signal<1 | 2>(1);
   creando = signal(false);
   error = signal('');
-  precioPrimerMes = signal(20);
-  precioMensual = signal(50);
+  precioPrimerMes = signal(PRIMER_MES_RESPALDO);
+  tramos = signal<TramoPrecio[]>(TRAMOS_RESPALDO);
 
   datos: DatosRegistro = { nombre: '', email: '', password: '', empresa: '', buses: 1 };
 
   ngOnInit() {
     // Los precios salen del servidor; si no responde se quedan los de lanzamiento
     this.http
-      .get<{ precioPrimerMes: number; precioMensual: number }>(`${environment.apiUrl}/plan/precios`)
+      .get<{ precioPrimerMes: number; tramos: TramoPrecio[] }>(`${environment.apiUrl}/plan/precios`)
       .subscribe({
         next: (p) => {
           this.precioPrimerMes.set(p.precioPrimerMes);
-          this.precioMensual.set(p.precioMensual);
+          this.tramos.set(p.tramos);
         },
         error: () => undefined,
       });

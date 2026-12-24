@@ -78,7 +78,7 @@ En la app del chofer, en modo desarrollo, hay un botón **Simular 250 m** para s
 ## Cuentas y plan por bus
 
 - **Registro:** desde el login, *Crear cuenta de propietario* (`/registro`). Pide nombre, nombre de la flota, correo, clave y cuántos buses va a registrar. El segundo paso es la **vista de pago**: muestra el precio y las formas de pago como *Próximamente*. Todavía no se cobra; la cuenta se crea con el plan en estado *pago pendiente*.
-- **Precio:** por bus. $20 por bus el primer mes y $50 por bus al mes desde el segundo (`backend/src/plan/precios.ts`).
+- **Precio:** por bus. oferta de lanzamiento de $15 por bus el primer mes. Desde el segundo, por bus al mes: $25 con 1 bus, $22 de 2 a 4 y $20 desde 5 (`backend/src/plan/precios.ts`).
 - **Límite:** cada bus activo ocupa un cupo. Si el plan cubre 1 bus, no deja agregar un segundo hasta ampliar el plan en **Mi plan**. No deja bajar el plan por debajo de los buses activos.
 - **Falta:** conectar una pasarela de pago (Payphone, Kushki o similar) y marcar el plan como *ACTIVO* cuando se confirme el pago.
 

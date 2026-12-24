@@ -1,4 +1,5 @@
 import { PlanService } from './plan.service';
+import { cotizar, MAX_BUSES_PLAN } from './precios';
 
 function servicio(busesPlan: number, activos: number) {
   const prisma = {
@@ -12,9 +13,20 @@ function servicio(busesPlan: number, activos: number) {
 }
 
 describe('PlanService', () => {
-  it('cobra por bus: 3 buses son $60 el primer mes y $150 desde el segundo', async () => {
+  it('cobra por bus: 3 buses son $45 el primer mes y $66 desde el segundo', async () => {
     const { s } = servicio(3, 1);
-    expect(await s.resumen(1)).toMatchObject({ buses: 3, busesActivos: 1, totalPrimerMes: 60, totalMensual: 150 });
+    expect(await s.resumen(1)).toMatchObject({ buses: 3, busesActivos: 1, totalPrimerMes: 45, totalMensual: 66 });
+  });
+
+  it('aplica el precio del tramo: 1 bus $25, de 2 a 4 $22 y desde 5 $20', () => {
+    expect([1, 2, 4, 5, 20].map((n) => cotizar(n).precioMensual)).toEqual([25, 22, 22, 20, 20]);
+    expect([1, 2, 5].map((n) => cotizar(n).totalMensual)).toEqual([25, 44, 100]);
+  });
+
+  it('agregar un bus siempre sube el total del mes', () => {
+    for (let n = 1; n < MAX_BUSES_PLAN; n++) {
+      expect(cotizar(n + 1).totalMensual).toBeGreaterThan(cotizar(n).totalMensual);
+    }
   });
 
   it('no deja agregar un bus más de los que cubre el plan', async () => {

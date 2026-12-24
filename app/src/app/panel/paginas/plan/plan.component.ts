@@ -35,7 +35,7 @@ import { PlanResumen } from '../../core/modelos';
             <button type="button" class="btn claro" (click)="mover(1)" [disabled]="buses >= 100" aria-label="Un bus más">+</button>
           </div>
 
-          <bm-resumen-plan [buses]="buses" [precioPrimerMes]="p.precioPrimerMes" [precioMensual]="p.precioMensual" />
+          <bm-resumen-plan [buses]="buses" [precioPrimerMes]="p.precioPrimerMes" [tramos]="p.tramos" />
 
           <button class="btn" type="button" (click)="guardar()" [disabled]="guardando() || buses === p.buses">
             {{ guardando() ? 'Guardando…' : 'Actualizar mi plan' }}
