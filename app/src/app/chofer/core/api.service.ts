@@ -36,8 +36,8 @@ export class ApiService {
   }
 
   finalizarTurno(turnoId: number, odometroFin?: number) {
-  return this.http.post(`${API}/turnos/${turnoId}/fin`, { odometroFin });
-}
+    return this.http.post(`${API}/turnos/${turnoId}/fin`, { odometroFin });
+  }
 
   reportar(sintoma: Sintoma) {
     return this.http.post(`${API}/reportes`, { sintoma });

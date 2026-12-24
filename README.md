@@ -48,6 +48,8 @@ npx prisma db seed              # carga datos de prueba
 npm run start:dev               # API en http://localhost:3000/api
 ```
 
+Después de traer cambios de GitHub, `bash actualizar.sh` hace todo: respaldo de la base, migraciones, cliente de Prisma, datos de ejemplo y arranque del backend.
+
 **2. La app (propietario y chofer)**
 
 ```bash
@@ -68,10 +70,10 @@ Entren con un usuario de prueba: según el rol, la app abre el panel o la pantal
 
 ### Probar el caso del informe
 
-1. Entren como admin: BUS-01 aparece en **Preventivo** (frenos al 48 %; con el catálogo puro serían 55 %, pero el modelo ya aprendió del historial de ejemplo que en esta flota los frenos duran un poco más).
+1. Entren como admin: BUS-01 aparece en **Preventivo** (frenos al 49 %; con el catálogo puro serían 56 %, pero el modelo ya aprendió del historial de ejemplo que en esta flota los frenos duran un poco más).
 2. Entren a la app como Luis, elijan BUS-01 y toquen **Vibra al frenar**.
-3. Recarguen el panel: BUS-01 pasa a **Mandar al taller** (frenos al 73 %).
-4. En el detalle del bus registren un mantenimiento de "Frenos y zapatas": el contador vuelve a cero y el reporte queda como revisado.
+3. Recarguen el panel: BUS-01 pasa a **Mandar al taller** (frenos al 74 %).
+4. En el detalle del bus registren un mantenimiento de "Frenos y zapatas: sistema completo": el contador de todas sus partes vuelve a cero, el riesgo baja a 0 % y el reporte queda como revisado.
 
 En la app del chofer, en modo desarrollo, hay un botón **Simular 250 m** para sumar kilómetros sin moverse.
 
@@ -106,6 +108,16 @@ El seed crea turnos de ejemplo de esta semana para el BUS-01 (chofer de planta: 
 - **Generar ficha** (en la ficha del bus y en *Historial de taller*) abre una hoja lista para imprimir o guardar en PDF: datos del bus, estado de las piezas, subtotales preventivo/correctivo, subtotales por pieza y el detalle con total. Respeta los filtros del historial.
 - Las tablas del historial muestran subtotal preventivo, subtotal correctivo y total.
 
+## Resumen mensual, talleres y proveedores
+
+- Al registrar un mantenimiento se puede anotar el **taller o mecánico** y **dónde se compró el repuesto**. El formulario sugiere los nombres ya usados.
+- *Historial de taller* muestra un **resumen por mes** (cuántos trabajos, preventivo, correctivo y total; al tocar un mes se ve qué se hizo) y el gasto **por repuesto, por taller y por proveedor**. Los nombres se agrupan aunque cambien tildes o mayúsculas.
+- Los talleres y proveedores del BUS-00 son inventados y dicen "(ejemplo)".
+
+## Corregir el kilometraje
+
+En la ficha del bus, **Corregir km** ajusta la lectura al tablero. No cuenta como recorrido: cada pieza conserva los km que lleva de uso.
+
 ## Datos simulados para analizar el modelo
 
 ```bash
@@ -114,22 +126,27 @@ npm run simular              # agrega un bus simulado dado de baja con 150.000 k
 npm run simular -- 300000    # más historia = más datos
 ```
 
-Cada corrida agrega otro bus (`SIM-01`, `SIM-02`…) con los cambios de cada pieza sorteados de una Weibull "real" distinta del catálogo (frenos η = 14.500 km, válvulas 31.000, embrague 41.000, neumáticos 43.000) y con la política de cambiar la pieza al 70 % del catálogo. Así se puede ver en *Modelo predictivo* cómo η se acerca al valor real a medida que hay más datos. También agrega arreglos menores a los buses activos. Todo queda marcado con **[Simulado]**.
+Cada corrida agrega otro bus (`SIM-01`, `SIM-02`…) con los cambios de cada pieza sorteados de una Weibull "real" distinta del catálogo (frenos η = 14.500 km, válvulas 31.000, embrague 41.000, neumáticos 43.000) y con la política de cambiar la pieza al 70 % del catálogo. Así se puede ver en la *Vista técnica* cómo η se acerca al valor real a medida que hay más datos. También agrega arreglos menores a los buses activos. Todo queda marcado con **[Simulado]**.
 
 ## Probar la app en un celular real
 
 1. Celular y computadora en la misma red wifi.
 2. Averigüen la IP de la computadora (`ip a` en Linux, `ipconfig` en Windows), por ejemplo `192.168.1.20`.
-3. En `app/src/environments/environment.ts` cambien `apiUrl` a `http://192.168.1.20:3000/api`.
+3. En `app/src/environments/environment.celular.ts` pongan esa IP en `apiUrl`. Para la opción del navegador (paso 5), cámbienla en `environment.ts`.
 4. En `backend/.env` agreguen `http://192.168.1.20:8100` a `CORS_ORIGINS`.
 5. Opción rápida, en el navegador del celular: `npm run start:red` y abran `http://192.168.1.20:8100`. El GPS del navegador solo funciona con https o en localhost, así que para el GPS real usen el APK.
 6. APK:
    ```bash
    cd app
    npx cap add android      # solo la primera vez
-   npm run android          # compila, sincroniza y abre Android Studio
+   npm run android:local    # usa environment.celular.ts, sincroniza y abre Android Studio
    ```
-   En Android Studio, conecten el celular y denle a Run.
+   En Android Studio, conecten el celular y denle a Run. `npm run android` hace lo mismo pero apunta al servidor publicado (`environment.prod.ts`), que todavía no existe.
+
+## El método no se muestra a los clientes
+
+- El panel solo enseña resultados: riesgo, cuándo revisar y cuánto duran las piezas. La API tampoco envía parámetros ni fórmulas.
+- **Vista técnica (equipo):** `/panel/tecnico` (no sale en el menú, hay que escribir la dirección) tiene las fórmulas y las curvas para explicarlas en clase. Solo existe en desarrollo (`npm start`) y pide `VISTA_TECNICA="si"` en `backend/.env`. Al compilar para publicar o para el celular no se incluye.
 
 ## El motor de riesgo
 
@@ -138,13 +155,14 @@ Está en `backend/src/riesgo/riesgo.ts`, con pruebas en `riesgo.spec.ts` (`npm t
 - **Weibull:** `F(t) = 1 − e^(−(t/η)^β)`, donde `t` son los km desde que se cambió la pieza.
 - **Bayes:** si el chofer reportó el síntoma de esa pieza y todavía no se atendió, `P(F|S) = P(S|F)·P(F) / [P(S|F)·P(F) + P(S|¬F)·(1−P(F))]`.
 - **Estados:** riesgo ≥ 70% → *Mandar al taller*; ≥ 40% → *Preventivo*; menos → *Óptimo*.
-- **Km restantes:** los km que faltan para que la pieza llegue al 70%, y en cuántos días al ritmo del bus (km por día de los últimos 30 días, según los turnos).
+- **Km restantes:** los km que faltan para que la pieza llegue al 70%, y en cuántos días al ritmo del bus (km por día de los últimos 30 días, según los turnos; si lleva menos tiempo en la app, se divide para los días que lleva).
 - **Aprendizaje (Bayes conjugado):** con β fijo, θ = η^β tiene prior Gamma inversa centrada en el η del catálogo con peso n₀ = 3. Cada cambio de pieza registrado aporta los km que duró: los correctivos cuentan como falla y los preventivos como dato censurado (aguantó al menos esos km). η = ((n₀·η₀^β + Σ tᵢ^β) / (n₀ + r))^(1/β). Sin historial queda exactamente el catálogo. Aprende de toda la flota de la empresa, incluidos buses dados de baja.
+- **Sistemas y sub-piezas:** cada sistema se divide en partes y falla si falla una: `R = 1 − ∏(1 − Rᵢ)`. La parte principal (la de mayor `pesoCritico`) aprende de los cambios registrados al sistema completo. `pesoCritico = 0` es un ajuste periódico, como la alineación: se muestra, pero no suma.
 - **Próximos 30 días:** P(falla antes de t+Δ | funciona en t) = 1 − e^((t/η)^β − ((t+Δ)/η)^β), con Δ = km por día × 30 (o 3.000 km si el bus no tiene turnos).
-- **En el panel:** cada pieza muestra su curva (aprendida y de catálogo), el horizonte de 30 días y el punto donde está hoy. *Historial de taller* tiene filtros, gasto por mes, resumen por pieza y por bus, y descarga en CSV. *Modelo predictivo* explica las fórmulas y lo que aprendió de cada pieza.
-- **Datos de ejemplo:** el seed crea un BUS-00 dado de baja con 14 cambios de piezas reales en el tiempo, para que el modelo tenga de dónde aprender.
+- **En el panel:** cada pieza muestra su riesgo, cuándo conviene revisarla y sus partes. *Historial de taller* tiene filtros, gasto por mes, resumen por pieza y por bus, y descarga en CSV. *Duración de piezas* compara cuánto dura cada una en la flota frente a lo normal.
+- **Datos de ejemplo:** el seed crea un BUS-00 dado de baja con los cambios de piezas de toda su vida, para que el modelo tenga de dónde aprender.
 
-Los parámetros de cada pieza (β, η, sensibilidad, falsa alarma) están en la tabla `Pieza` y se cargan en `prisma/seed.ts`. Son los del informe y del prototipo. Hay que recalibrarlos con los datos que vayan juntando las flotas.
+Los parámetros de cada pieza (β, η, sensibilidad, falsa alarma) están en la tabla `Pieza` y se cargan en `prisma/seed.ts`. Los de los sistemas son los del informe y del prototipo; las zapatas usan el η del informe para frenos (16.000 km) y las demás partes son estimaciones. Hay que recalibrarlos con los datos que vayan juntando las flotas.
 
 | Pieza | β | η (km) | Síntoma | P(S\|F) | P(S\|¬F) |
 |---|---|---|---|---|---|
@@ -176,7 +194,7 @@ Todas las rutas empiezan con `/api` y, salvo el login, piden el encabezado `Auth
 | GET | `/admin/piezas` | ADMIN | Catálogo de piezas |
 | GET | `/admin/buses/:id` | ADMIN | Detalle: piezas, reportes, mantenimientos, turnos |
 | POST | `/admin/buses` | ADMIN | Crear bus |
-| PATCH | `/admin/buses/:id` | ADMIN | Editar o desactivar bus |
+| PATCH | `/admin/buses/:id` | ADMIN | Editar o desactivar bus, corregir su kilometraje |
 | PATCH | `/admin/buses/:id/piezas/:piezaId` | ADMIN | Corregir km desde el último cambio |
 | GET/POST | `/admin/choferes` | ADMIN | Listar y crear choferes |
 | PATCH | `/admin/choferes/:id` | ADMIN | Quitar o devolver acceso, cambiar clave |
@@ -184,7 +202,9 @@ Todas las rutas empiezan con `/api` y, salvo el login, piden el encabezado `Auth
 | PATCH | `/admin/reportes/:id/atender` | ADMIN | Marcar reporte como revisado |
 | POST | `/admin/mantenimientos` | ADMIN | Registrar mantenimiento (reinicia la pieza y guarda cuánto duró) |
 | GET | `/admin/mantenimientos?busId&piezaId&tipo&desde&hasta` | ADMIN | Historial de taller de la flota con totales |
-| GET | `/admin/modelo` | ADMIN | Lo que aprendió el modelo de cada pieza |
+| GET | `/admin/mantenimientos/sugerencias` | ADMIN | Repuestos, talleres y proveedores ya usados |
+| GET | `/admin/duracion` | ADMIN | Cuánto dura cada pieza en la flota frente a lo normal |
+| GET | `/admin/modelo` | ADMIN | Vista técnica del equipo (requiere `VISTA_TECNICA="si"`) |
 | GET | `/chofer/buses` | CHOFER | Buses para elegir |
 | GET | `/chofer/turno` | CHOFER | Turno abierto, si hay |
 | POST | `/chofer/turnos` | CHOFER | Empezar turno en un bus |
@@ -213,8 +233,9 @@ Cada consulta del admin se filtra por su `empresaId`, así que una cooperativa n
 
 ## Pendientes conocidos del MVP
 
-- **GPS con la pantalla apagada:** `@capacitor/geolocation` solo lee el GPS con la app abierta. Para producción hace falta un plugin de segundo plano (por ejemplo `@capacitor-community/background-geolocation`) o mantener la pantalla encendida durante el turno.
+- **GPS con la pantalla apagada:** `@capacitor/geolocation` solo lee el GPS con la app abierta. La app pide mantener la pantalla encendida durante el turno, pero si el chofer la apaga o cambia de app deja de contar. Para producción hace falta un plugin de segundo plano (por ejemplo `@capacitor-community/background-geolocation`).
 - **Parámetros del modelo:** son provisionales (ver tabla arriba).
 - **Despliegue:** falta elegir dónde publicar el backend y la base de datos, y poner las URLs reales en los `environment.prod.ts`.
+- **Límites de intentos:** el login (10 fallos cada 15 min), el registro y la lectura de fotos (30 al día por empresa) se cuentan en memoria. Si el backend queda detrás de un proxy, hay que configurar `trust proxy` para que use la IP real.
 - **Notificaciones** al dueño cuando un bus pasa a rojo (WhatsApp o push).
 - **Pagos:** el registro y *Mi plan* muestran la vista de pago, pero todavía no cobran.

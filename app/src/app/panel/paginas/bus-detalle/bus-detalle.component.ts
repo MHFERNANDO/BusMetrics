@@ -1,17 +1,16 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, EMPTY, filter, interval, startWith, Subscription, switchMap } from 'rxjs';
 import { CADA_MS } from '../../core/refresco';
 import { ApiService, mensajeError } from '../../core/api.service';
-import { CONFIANZA_TEXTO, ESTADO_TEXTO, SINTOMA_TEXTO } from '../../core/etiquetas';
-import { CurvaWeibullComponent } from '../../graficos/curva-weibull.component';
-import { DetalleBus, TipoMantenimiento, Turno } from '../../core/modelos';
+import { ESTADO_TEXTO, SINTOMA_TEXTO } from '../../core/etiquetas';
+import { DetalleBus, Sugerencias, TipoMantenimiento, Turno } from '../../core/modelos';
 
 @Component({
   selector: 'bm-bus-detalle',
-  imports: [RouterLink, FormsModule, DecimalPipe, PercentPipe, DatePipe, CurrencyPipe, CurvaWeibullComponent],
+  imports: [RouterLink, FormsModule, NgTemplateOutlet, DecimalPipe, PercentPipe, DatePipe, CurrencyPipe],
   templateUrl: './bus-detalle.component.html',
   styleUrl: './bus-detalle.component.css',
 })
@@ -26,7 +25,7 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
   guardando = signal(false);
 
   editandoPieza = signal<number | null>(null);
-    piezasAbiertas = signal<Set<number>>(new Set());
+  piezasAbiertas = signal<Set<number>>(new Set());
 
   toggleSubPiezas(piezaId: number) {
     this.piezasAbiertas.update((actual) => {
@@ -46,8 +45,12 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
 
   kmEdicion = 0;
 
+  /** Corrección de la lectura del odómetro del bus. */
+  editandoKm = signal(false);
+  kmBusEdicion: number | null = 0;
+  sugerencias = signal<Sugerencias>({ repuestos: [], talleres: [], proveedores: [] });
+
   estadoTexto = ESTADO_TEXTO;
-  confianzaTexto = CONFIANZA_TEXTO;
 
   /** Totales del historial de este bus. */
   resumenTaller = computed(() => {
@@ -75,12 +78,16 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
     tipo: TipoMantenimiento;
     descripcion: string;
     repuesto: string;
+    taller: string;
+    proveedor: string;
     costo: number;
   } = {
     piezaId: null,
     tipo: 'CORRECTIVO',
     descripcion: '',
     repuesto: '',
+    taller: '',
+    proveedor: '',
     costo: 0,
   };
 
@@ -88,6 +95,7 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.busId = Number(this.route.snapshot.paramMap.get('id'));
+    this.cargarSugerencias();
     this.pollSub = interval(CADA_MS)
       .pipe(
         startWith(0),
@@ -126,10 +134,34 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
     });
   }
 
+  private cargarSugerencias() {
+    this.api.sugerencias().subscribe({ next: (s) => this.sugerencias.set(s), error: () => {} });
+  }
+
+  editarKm(b: DetalleBus) {
+    this.kmBusEdicion = Math.round(b.kmTotal);
+    this.editandoKm.set(true);
+  }
+
+  guardarKm() {
+    const km = this.kmBusEdicion;
+    if (km == null || !(km >= 0)) {
+      this.error.set('Escriba el kilometraje que marca el tablero.');
+      return;
+    }
+    this.api.editarBus(this.busId, { kmTotal: Number(km) }).subscribe({
+      next: () => {
+        this.editandoKm.set(false);
+        this.recargar();
+      },
+      error: (e) => this.error.set(mensajeError(e)),
+    });
+  }
+
   editarPieza(p: DetalleBus['piezas'][number]) {
-  this.editandoPieza.set(p.piezaId);
-  this.kmEdicion = Math.round(p.kmUso);
-}
+    this.editandoPieza.set(p.piezaId);
+    this.kmEdicion = Math.round(p.kmUso);
+  }
 
   guardarPieza(p: DetalleBus['piezas'][number]) {
     this.api.ajustarPieza(this.busId, p.piezaId, Number(this.kmEdicion) || 0).subscribe({
@@ -158,6 +190,8 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
         tipo: this.mant.tipo,
         descripcion: this.mant.descripcion.trim(),
         repuesto: this.mant.repuesto.trim() || undefined,
+        taller: this.mant.taller.trim() || undefined,
+        proveedor: this.mant.proveedor.trim() || undefined,
         costo: Number(this.mant.costo) || 0,
       })
       .subscribe({
@@ -169,8 +203,11 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
             tipo: 'CORRECTIVO',
             descripcion: '',
             repuesto: '',
+            taller: '',
+            proveedor: '',
             costo: 0,
           };
+          this.cargarSugerencias();
           this.recargar();
         },
         error: (e) => {
@@ -194,6 +231,11 @@ export class BusDetalleComponent implements OnInit, OnDestroy {
     const prom = Math.round(r.reduce((a, b) => a + b, 0) / r.length);
     if (Math.abs(prom) <= 1) return 'salió a tiempo';
     return prom > 0 ? `en promedio ${prom} min tarde` : `en promedio ${-prom} min antes`;
+  }
+
+  /** Son estimaciones: se muestran redondeadas a cientos de km. */
+  aprox(km: number) {
+    return km < 1000 ? Math.round(km) : Math.round(km / 100) * 100;
   }
 
   num(v: number | string | null | undefined): number {

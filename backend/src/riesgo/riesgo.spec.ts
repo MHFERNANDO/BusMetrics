@@ -1,4 +1,4 @@
-import { ajustarEta, bayesPosterior, evaluarPieza, probFallaProximos, weibullFalla } from './riesgo';
+import { ajustarEta, bayesPosterior, evaluarPieza, kmParaRiesgo, kmParaRiesgoSerie, probFallaProximos, ritmoDiario, weibullFalla } from './riesgo';
 
 describe('Motor de riesgo (caso del informe, frenos BUS-01)', () => {
   it('Weibull da 54.6 % a 14,500 km', () => {
@@ -63,5 +63,24 @@ describe('Probabilidad de falla en los próximos km', () => {
     const sinRitmo = evaluarPieza(10000, { beta: 2.4, eta: 16000 }, false);
     expect(sinRitmo.horizonteDias).toBeNull();
     expect(sinRitmo.horizonteKm).toBe(3000);
+  });
+});
+
+describe('Ritmo del bus y sistemas en serie', () => {
+  const ahora = new Date('2026-12-24T12:00:00Z');
+  const hace = (dias: number) => new Date(ahora.getTime() - dias * 86_400_000);
+
+  it('un bus con 3 días de uso no se divide para 30', () => {
+    expect(ritmoDiario(450, hace(3), ahora)).toBe(150);
+    expect(ritmoDiario(4500, hace(200), ahora)).toBe(150);
+    expect(ritmoDiario(0, hace(3), ahora)).toBeNull();
+  });
+
+  it('una sola parte da lo mismo que la fórmula directa, y dos partes llegan antes al 70 %', () => {
+    const p = { kmUso: 5000, beta: 2.4, eta: 16000 };
+    const sola = kmParaRiesgoSerie(0.7, [p]);
+    expect(sola).toBeCloseTo(kmParaRiesgo(0.7, 2.4, 16000) - 5000, 3);
+    expect(kmParaRiesgoSerie(0.7, [p, p])).toBeLessThan(sola);
+    expect(kmParaRiesgoSerie(0.7, [{ ...p, kmUso: 30000 }])).toBe(0);
   });
 });

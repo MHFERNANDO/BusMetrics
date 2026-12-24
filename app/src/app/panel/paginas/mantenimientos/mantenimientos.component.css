@@ -18,9 +18,43 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .vacio { margin-top: 10px; }
 @media (max-width: 1100px) { .filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .dos { grid-template-columns: 1fr; } }
-@media (max-width: 560px) { .filtros, .kpis { grid-template-columns: 1fr; } }
+.ver-filtros { display: none; }
+@media (max-width: 800px) {
+  .ver-filtros { display: block; width: 100%; margin-bottom: 14px; }
+  .filtros { display: none; }
+  .filtros.abierto { display: grid; grid-template-columns: 1fr 1fr; }
+  .kpis { gap: 10px; }
+  .kpi { padding: 12px 14px; }
+  .kpi b { font-size: 1.3rem; }
+}
 .cabecera .btn { flex: none; }
 .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 tfoot td { font-weight: 700; background: #fafbfd; }
 tfoot tr.total td { border-top: 2px solid var(--navy); background: var(--sky); }
 .compacta tfoot td { padding: 8px; }
+td small.sub { display: block; color: var(--muted); font-size: .8rem; }
+.grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
+.grupos section:first-child { grid-row: span 2; }
+.dos > *, .grupos > * { min-width: 0; overflow-x: auto; }
+@media (max-width: 900px) { .grupos { grid-template-columns: 1fr; } .grupos section:first-child { grid-row: auto; } }
+.tabla-meses { overflow-x: auto; }
+.mes button { background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 600; color: var(--navy); cursor: pointer; text-align: left; white-space: nowrap; }
+.mes .flecha { display: inline-block; width: 1.2em; color: var(--red); transition: transform .15s; }
+.mes.abierto .flecha { transform: rotate(90deg); }
+.mes.abierto td { background: var(--sky); }
+.actividades ul { list-style: none; margin: 0; padding: 0; }
+.actividades li { display: grid; grid-template-columns: 130px 1fr auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.actividades li:last-child { border-bottom: 0; }
+.actividades .dia { color: var(--muted); }
+.actividades small { display: block; color: var(--muted); font-size: .8rem; }
+.actividades .num { font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  /* En el celular queda mes, trabajos y total; el tipo se ve al abrir el mes */
+  .tabla-meses .compacta td, .tabla-meses .compacta th { padding: 8px 2px; font-size: .86rem; }
+  .tabla-meses .compacta th { font-size: .76rem; }
+  .mes .flecha { width: 1em; }
+  .tabla-meses tr > :nth-child(3), .tabla-meses tr > :nth-child(4) { display: none; }
+  .kpi, .bloque { min-width: 0; overflow-wrap: anywhere; }
+  .actividades li { grid-template-columns: 1fr auto; }
+  .actividades .dia { grid-column: 1 / -1; }
+}

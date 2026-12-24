@@ -1,11 +1,15 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Roles, UsuarioActual, UsuarioSesion } from '../common/decoradores';
+import { Limitador } from '../common/limitador';
 import { AsignarChoferDto, GuardarHojasDto, LeerFotoDto } from './hojas.dto';
 import { HojasService } from './hojas.service';
 
 /** Turnos que la cooperativa entrega a cada bus (hojas de ruta). */
 @Controller()
 export class HojasController {
+  /** Cada lectura gasta cuota de la IA. */
+  private fotos = new Limitador(30, 24 * 60 * 60_000, 'Llegó al límite de 30 fotos por día. Puede llenar la hoja a mano.');
+
   constructor(private hojas: HojasService) {}
 
   @Roles('ADMIN')
@@ -27,7 +31,9 @@ export class HojasController {
 
   @Roles('ADMIN')
   @Post('admin/hojas/leer-foto')
-  leerFoto(@Body() dto: LeerFotoDto) {
+  leerFoto(@UsuarioActual() u: UsuarioSesion, @Body() dto: LeerFotoDto) {
+    this.fotos.revisar(String(u.empresaId));
+    this.fotos.anotar(String(u.empresaId));
     return this.hojas.leerFoto(dto.imagen, dto.tipo);
   }
 

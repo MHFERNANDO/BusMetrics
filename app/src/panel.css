@@ -38,3 +38,27 @@
 .bm-panel table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .bm-panel th { text-align: left; background: var(--sky); color: var(--navy); padding: 10px 12px; font-weight: 600; white-space: nowrap; }
 .bm-panel td { padding: 10px 12px; border-top: 1px solid var(--line); }
+
+/* Celular: las tablas anchas se vuelven tarjetas (título y monto arriba, el resto abajo con su etiqueta) */
+@media (max-width: 640px) {
+  .bm-panel h1 { font-size: 1.5rem; }
+  .bm-panel .tarjeta { padding: 16px; }
+  .bm-panel .cabecera { margin-bottom: 16px; }
+  .bm-panel table.t-movil, .bm-panel table.t-movil tbody, .bm-panel table.t-movil tfoot { display: block; }
+  .bm-panel table.t-movil thead, .bm-panel table.t-movil td.nada { display: none; }
+  .bm-panel table.t-movil tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .bm-panel .tabla table.t-movil tr { padding: 12px 14px; }
+  .bm-panel table.t-movil tbody tr:first-child { border-top: 0; }
+  .bm-panel table.t-movil td { display: block; width: auto; padding: 0 !important; border: 0 !important; background: none !important; text-align: left; white-space: normal; order: 3; font-size: .86rem; color: var(--muted); font-weight: 400; }
+  .bm-panel table.t-movil td[data-l]::before { content: attr(data-l) ": "; }
+  .bm-panel table.t-movil td.prin { order: 1; flex: 1 1 55%; font-size: .96rem; font-weight: 600; color: var(--ink); }
+  .bm-panel table.t-movil td.monto { order: 2; font-size: .96rem; font-weight: 700; color: var(--navy); }
+  .bm-panel table.t-movil tfoot tr { justify-content: space-between; }
+  .bm-panel table.t-movil tfoot td { order: 1; font-size: .92rem; font-weight: 700; color: var(--navy); }
+}
+/* Con el dedo: zonas de toque de al menos 40 px */
+@media (pointer: coarse) {
+  .bm-panel .btn.chico { min-height: 40px; }
+  .bm-panel table a { display: inline-block; padding: 6px 0; }
+  .bm-panel .link, .bm-panel .volver, .bm-panel .mas { display: inline-flex; align-items: center; min-height: 40px; }
+}

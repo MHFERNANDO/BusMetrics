@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AuthService } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanService } from '../plan/plan.service';
-import { RiesgoService } from '../riesgo/riesgo.service';
+import { partesPrincipales, RiesgoService, saludVisible } from '../riesgo/riesgo.service';
 import {
   AjustarPiezaDto, CrearBusDto, CrearChoferDto, CrearMantenimientoDto, EditarBusDto, EditarChoferDto,
 } from './admin.dto';
@@ -15,7 +15,7 @@ export class AdminService {
   // ---------- Flota ----------
 
   async resumenFlota(empresaId: number) {
-    const buses = await this.riesgo.flota(empresaId);
+    const buses = (await this.riesgo.flota(empresaId)).map(saludVisible);
     return {
       totalBuses: buses.length,
       criticos: buses.filter((b) => b.estado === 'CRITICO').length,
@@ -52,7 +52,7 @@ export class AdminService {
         },
       }),
     ]);
-    return { ...(await this.riesgo.salud(bus)), activo: bus.activo, reportes, mantenimientos, turnos };
+    return { ...saludVisible(await this.riesgo.salud(bus)), activo: bus.activo, reportes, mantenimientos, turnos };
   }
 
   async crearBus(empresaId: number, dto: CrearBusDto) {
@@ -69,7 +69,8 @@ export class AdminService {
             create: piezas.map((p) => ({
               piezaId: p.id,
               // Si no sabemos desde cuándo, asumimos que la pieza se cambió hoy
-              kmAlCambio: kmTotal - Math.min(kmTotal, inicial.get(p.id) ?? 0),
+              // (una parte sin dato propio toma el de su sistema)
+              kmAlCambio: kmTotal - Math.min(kmTotal, inicial.get(p.id) ?? inicial.get(p.sistemaPadreId ?? 0) ?? 0),
             })),
           },
         },
@@ -83,10 +84,26 @@ export class AdminService {
     const actual = await this.busDeEmpresa(empresaId, busId);
     // Volver a activar un bus ocupa un cupo del plan
     if (dto.activo === true && !actual.activo) await this.plan.verificarCupo(empresaId);
+    const { kmTotal, ...datos } = dto;
     try {
-      return await this.prisma.bus.update({
-        where: { id: busId },
-        data: { ...dto, codigo: dto.codigo?.trim().toUpperCase(), placa: dto.placa?.trim().toUpperCase() },
+      return await this.prisma.$transaction(async (tx) => {
+        const delta = kmTotal == null ? 0 : kmTotal - actual.kmTotal;
+        if (delta !== 0) {
+          // Es una corrección de la lectura, no km recorridos: todo el bus se mueve a la nueva escala
+          // y cada pieza conserva los km que lleva de uso.
+          const mover = { increment: delta };
+          await tx.busPieza.updateMany({ where: { busId }, data: { kmAlCambio: mover } });
+          await tx.reporte.updateMany({ where: { busId }, data: { kmBus: mover } });
+          await tx.mantenimiento.updateMany({ where: { busId }, data: { kmBus: mover } });
+          await tx.turno.updateMany({ where: { busId, fin: null }, data: { odometroInicio: mover } });
+        }
+        return tx.bus.update({
+          where: { id: busId },
+          data: {
+            ...datos, codigo: dto.codigo?.trim().toUpperCase(), placa: dto.placa?.trim().toUpperCase(),
+            ...(delta !== 0 ? { kmTotal: { increment: delta } } : {}),
+          },
+        });
       });
     } catch (e) {
       throw this.duplicado(e, 'Ya existe un bus con ese código');
@@ -96,14 +113,20 @@ export class AdminService {
   /** Corrige desde cuántos km lleva puesta una pieza (por ejemplo, al dar de alta un bus usado). */
   async ajustarPieza(empresaId: number, busId: number, piezaId: number, dto: AjustarPiezaDto) {
     const bus = await this.busDeEmpresa(empresaId, busId);
-    return this.prisma.busPieza.update({
-      where: { busId_piezaId: { busId, piezaId } },
+    // Si es un sistema, se corrigen también todas sus partes
+    const r = await this.prisma.busPieza.updateMany({
+      where: { busId, pieza: { OR: [{ id: piezaId }, { sistemaPadreId: piezaId }] } },
       data: { kmAlCambio: bus.kmTotal - Math.min(bus.kmTotal, dto.kmDesdeCambio) },
     });
+    if (!r.count) throw new NotFoundException('No encontramos esa pieza en el bus');
+    return { ok: true };
   }
 
   piezas() {
-    return this.prisma.pieza.findMany({ orderBy: { id: 'asc' } });
+    return this.prisma.pieza.findMany({
+      select: { id: true, nombre: true, sistemaPadreId: true },
+      orderBy: { id: 'asc' },
+    });
   }
 
   // ---------- Choferes ----------
@@ -167,8 +190,11 @@ export class AdminService {
     const pieza = dto.piezaId ? await this.prisma.pieza.findUnique({ where: { id: dto.piezaId } }) : null;
     if (dto.piezaId && !pieza) throw new BadRequestException('Esa pieza no existe');
     // Cuántos km duró la pieza que se está cambiando: es el dato con el que aprende el modelo
-    const actual = pieza
-      ? await this.prisma.busPieza.findUnique({ where: { busId_piezaId: { busId: bus.id, piezaId: pieza.id } } })
+    const partes = pieza ? await this.prisma.pieza.findMany({ where: { sistemaPadreId: pieza.id } }) : [];
+    // En un sistema completo, lo que duró es lo que duró su parte principal
+    const medida = pieza ? partesPrincipales(partes, pieza.id)[0] ?? pieza : null;
+    const actual = medida
+      ? await this.prisma.busPieza.findUnique({ where: { busId_piezaId: { busId: bus.id, piezaId: medida.id } } })
       : null;
     const kmPieza = actual ? Math.max(0, bus.kmTotal - actual.kmAlCambio) : null;
 
@@ -176,16 +202,19 @@ export class AdminService {
       const m = await tx.mantenimiento.create({
         data: {
           busId: bus.id, piezaId: pieza?.id, tipo: dto.tipo, descripcion: dto.descripcion.trim(),
-          repuesto: dto.repuesto?.trim(), costo: dto.costo, kmBus: bus.kmTotal, kmPieza, registradoPorId: usuarioId,
+          repuesto: dto.repuesto?.trim() || null, taller: dto.taller?.trim() || null, proveedor: dto.proveedor?.trim() || null,
+          costo: dto.costo, kmBus: bus.kmTotal, kmPieza, registradoPorId: usuarioId,
         },
       });
       if (pieza) {
-        // Pieza nueva: su contador de desgaste vuelve a cero
-        await tx.busPieza.upsert({
-          where: { busId_piezaId: { busId: bus.id, piezaId: pieza.id } },
-          update: { kmAlCambio: bus.kmTotal },
-          create: { busId: bus.id, piezaId: pieza.id, kmAlCambio: bus.kmTotal },
-        });
+        // Pieza nueva: su contador de desgaste vuelve a cero. Si es un sistema, el de todas sus partes.
+        for (const piezaId of [pieza.id, ...partes.map((p) => p.id)]) {
+          await tx.busPieza.upsert({
+            where: { busId_piezaId: { busId: bus.id, piezaId } },
+            update: { kmAlCambio: bus.kmTotal },
+            create: { busId: bus.id, piezaId, kmAlCambio: bus.kmTotal },
+          });
+        }
         if (pieza.sintoma) {
           await tx.reporte.updateMany({
             where: { busId: bus.id, sintoma: pieza.sintoma, atendido: false },

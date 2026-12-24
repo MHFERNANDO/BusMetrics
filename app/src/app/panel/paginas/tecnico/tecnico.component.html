@@ -1,4 +1,5 @@
-<h1>Modelo predictivo</h1>
+<h1>Vista técnica</h1>
+<p class="interno">Solo para el equipo de BusMetrics. No aparece en la versión que usan los clientes.</p>
 <p class="muted intro">
   Así calcula BusMetrics la probabilidad de que cada pieza falle, y lo que ya aprendió de los mantenimientos de su flota.
 </p>
@@ -29,15 +30,16 @@
 </ol>
 
 @if (error()) {
-  <p class="error" role="alert">{{ error() }}</p>
+  <p class="error" role="alert">{{ error() }}. Para encenderla en su computadora, pongan VISTA_TECNICA="si" en backend/.env y reinicien el backend.</p>
 }
 
 <h2 class="subtitulo">Qué aprendió de su flota</h2>
+<p class="muted chico intro">Cada sistema falla si falla una de sus partes: riesgo del sistema = 1 − ∏(1 − riesgo de cada parte). Un cambio del sistema completo le enseña a su parte principal.</p>
 <div class="piezas">
   @for (p of piezas(); track p.piezaId) {
     <article class="tarjeta pieza">
       <div class="pieza-top">
-        <h3>{{ p.nombre }}</h3>
+        <h3>{{ p.nombre }} @if (p.sistema) { <small class="muted">{{ p.sistema }}</small> }</h3>
         <span class="confianza" [class]="'confianza ' + p.confianza.toLowerCase()">{{ confianzaTexto[p.confianza] }}</span>
       </div>
 

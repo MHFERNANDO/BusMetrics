@@ -10,12 +10,22 @@
 .estado { font-weight: 600; }
 .riesgo { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .riesgo .barra { flex: 1; }
+.riesgo b { font-weight: 400; }
 .km { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .avisos { text-align: right; }
 .vacio { background: #fff; border: 2px dashed var(--line); border-radius: 16px; padding: 32px; text-align: center; }
 .vacio p { margin-bottom: 14px; }
 @media (max-width: 900px) {
-  .cifras { grid-template-columns: repeat(2, 1fr); }
-  .fila { grid-template-columns: 18px 1fr auto; }
-  .riesgo, .km, .estado { display: none; }
+  .cifras { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+  .cifras div { padding: 12px 14px; }
+  .fila { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px 12px; grid-template-areas: "luz nombre pct" "luz estado avisos" "barra barra barra"; }
+  .fila .semaforo { grid-area: luz; }
+  .nombre { grid-area: nombre; }
+  .estado { grid-area: estado; font-size: .92rem; }
+  .avisos { grid-area: avisos; }
+  .km { display: none; }
+  /* La barra y el porcentaje van en lugares distintos de la tarjeta */
+  .riesgo { display: contents; }
+  .riesgo .barra { grid-area: barra; margin-top: 8px; }
+  .riesgo b { grid-area: pct; font-size: 1.35rem; font-weight: 700; line-height: 1.2; color: var(--navy); text-align: right; }
 }

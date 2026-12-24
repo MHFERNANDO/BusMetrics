@@ -22,7 +22,8 @@ async function main() {
   if (!admin) throw new Error('No hay ningún administrador. Corra primero: npx prisma db seed');
   const empresaId = admin.empresaId;
 
-  const piezas = await prisma.pieza.findMany();
+  // Solo los sistemas: cada cambio de sistema enseña a su parte principal (zapatas, válvula relé, disco, llantas)
+  const piezas = await prisma.pieza.findMany({ where: { sistemaPadreId: null } });
   const previos = await prisma.bus.count({ where: { empresaId, codigo: { startsWith: 'SIM-' } } });
   const codigo = `SIM-${String(previos + 1).padStart(2, '0')}`;
   const azar = aleatorio(Date.now() % 2 ** 31);
@@ -63,7 +64,7 @@ async function main() {
 
   const fallas = cambios.filter((c) => c.tipo === 'CORRECTIVO').length;
   console.log(`Listo: ${codigo} con ${cambios.length} cambios de piezas (${fallas} por falla) y ${menores} arreglos menores en ${activos.length} buses activos.`);
-  console.log('Abra "Modelo predictivo" en el panel para ver cómo se movió η.');
+  console.log('Abra "Duración de piezas" (o la vista técnica) en el panel para ver el cambio.');
 }
 
 main()

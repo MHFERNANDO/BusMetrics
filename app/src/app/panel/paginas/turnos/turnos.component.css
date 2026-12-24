@@ -52,4 +52,10 @@ th .x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
   .controles { grid-template-columns: 1fr; }
   .fila { grid-template-columns: 1fr; gap: 8px; }
   .acciones { justify-content: flex-start; }
+  .acciones { gap: 22px; }
+  .semana-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .semana-nav strong { grid-column: 1 / -1; grid-row: 1; }
+  .semana-nav .link { grid-column: 1 / -1; }
+  .controles { padding: 16px; gap: 14px; }
+  .subir { width: 100%; text-align: center; }
 }

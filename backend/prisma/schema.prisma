@@ -93,6 +93,8 @@ model Pieza {
   sintoma          Sintoma?
   pSintomaFalla    Float?
   pSintomaSinFalla Float?
+  /// La parte de mayor peso es la principal del sistema (aprende de los cambios al sistema completo).
+  /// 0 = ajuste periódico: se muestra, pero no suma al riesgo del sistema.
   pesoCritico      Float    @default(1.0)
 
   sistemaPadreId   Int?
@@ -192,6 +194,10 @@ model Mantenimiento {
   tipo            TipoMantenimiento
   descripcion     String
   repuesto        String?
+  /// Taller o mecánico que hizo el trabajo
+  taller          String?
+  /// Dónde se compró el repuesto
+  proveedor       String?
   costo           Decimal           @db.Decimal(10, 2)
   kmBus           Float
   /// Km que duró la pieza cambiada (desde su cambio anterior). Es el dato con el que aprende el modelo.

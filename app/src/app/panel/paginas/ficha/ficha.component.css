@@ -1,7 +1,7 @@
 :host { display: block; overflow: auto !important; height: 100%; background: #eef1f6; font-family: "Figtree", system-ui, sans-serif; color: #1b2740; }
 .barra-acciones { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px clamp(12px, 4vw, 32px); background: #0B172D; }
-.volver { color: #c9d3e6; text-decoration: none; font-weight: 600; }
-.btn-imprimir { background: #C8102E; color: #fff; border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+.volver { padding: 10px 0; color: #c9d3e6; text-decoration: none; font-weight: 600; }
+.btn-imprimir { background: #C8102E; color: #fff; border: 0; border-radius: 999px; padding: 11px 18px; font: inherit; font-weight: 700; cursor: pointer; }
 .btn-imprimir:disabled { opacity: .6; }
 .cargando, .error { padding: 24px; }
 .error { color: #C8102E; font-weight: 600; }
@@ -43,6 +43,13 @@ tfoot tr.total td { border-top: 2px solid #0B172D; font-size: 10pt; background: 
   .meta, .meta div { text-align: left; justify-content: flex-start; }
   .datos-bus { grid-template-columns: 1fr 1fr; }
   table { font-size: 8.5pt; }
+  th { white-space: normal; }
+}
+
+/* En pantalla chica las tablas anchas se deslizan; al imprimir salen completas */
+@media screen and (max-width: 720px) {
+  section { overflow-x: auto; }
+  .detalle { min-width: 640px; }
 }
 
 @media print {
@@ -52,3 +59,5 @@ tfoot tr.total td { border-top: 2px solid #0B172D; font-size: 10pt; background: 
   thead { display: table-header-group; }
   tfoot { display: table-row-group; }
 }
+
+td small.sub { display: block; color: #5b6472; font-size: .85em; }

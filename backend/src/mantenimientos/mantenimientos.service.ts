@@ -13,6 +13,33 @@ export interface FiltrosHistorial {
 }
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
+/** "Taller Pérez " y "taller perez" son el mismo: se agrupan sin tildes, mayúsculas ni espacios de más. */
+const claveNombre = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+interface FilaTaller { tipo: TipoMantenimiento; costo: number; kmPieza: number | null }
+
+/** Agrupa mantenimientos por un texto libre (repuesto, taller o proveedor), de mayor a menor gasto. */
+export function agruparPorNombre<T extends FilaTaller>(filas: T[], campo: (f: T) => string | null) {
+  const grupos = new Map<string, { nombre: string; cantidad: number; correctivos: number; gasto: number; vidas: number[] }>();
+  for (const f of filas) {
+    const nombre = campo(f)?.trim();
+    if (!nombre) continue;
+    const g = grupos.get(claveNombre(nombre)) ?? { nombre, cantidad: 0, correctivos: 0, gasto: 0, vidas: [] };
+    g.cantidad++;
+    if (f.tipo === 'CORRECTIVO') g.correctivos++;
+    g.gasto = redondear(g.gasto + f.costo);
+    if (f.kmPieza && f.kmPieza > 0) g.vidas.push(f.kmPieza);
+    grupos.set(claveNombre(nombre), g);
+  }
+  return [...grupos.values()]
+    .map(({ vidas, ...g }) => ({
+      ...g,
+      costoPromedio: redondear(g.gasto / g.cantidad),
+      vidaPromedio: vidas.length ? Math.round(vidas.reduce((s, v) => s + v, 0) / vidas.length) : null,
+    }))
+    .sort((a, b) => b.gasto - a.gasto);
+}
+
 const redondear = (n: number) => Math.round(n * 100) / 100;
 
 @Injectable()
@@ -32,7 +59,8 @@ export class MantenimientosService {
       where: {
         bus: { empresaId },
         ...(f.busId ? { busId: f.busId } : {}),
-        ...(f.piezaId ? { piezaId: f.piezaId } : {}),
+        // Al filtrar por un sistema entran también los cambios de sus partes
+        ...(f.piezaId ? { pieza: { OR: [{ id: f.piezaId }, { sistemaPadreId: f.piezaId }] } } : {}),
         ...(f.tipo ? { tipo: f.tipo } : {}),
         ...(f.desde || f.hasta ? { fecha } : {}),
       },
@@ -92,25 +120,65 @@ export class MantenimientosService {
         porPieza: [...piezas.values()]
           .map(({ vidas, ...p }) => ({ ...p, vidaPromedio: vidas.length ? Math.round(vidas.reduce((s, v) => s + v, 0) / vidas.length) : null }))
           .sort((a, b) => b.gasto - a.gasto),
+        porRepuesto: agruparPorNombre(items, (m) => m.repuesto),
+        porTaller: agruparPorNombre(items, (m) => m.taller),
+        porProveedor: agruparPorNombre(items, (m) => m.proveedor),
         porBus: [...buses.values()].sort((a, b) => b.gasto - a.gasto),
       },
     };
   }
 
-  /** Qué aprendió el modelo de la flota, pieza por pieza. */
+  /** Nombres ya usados, para sugerirlos al registrar y no escribir el mismo taller de tres formas. */
+  async sugerencias(empresaId: number) {
+    const filas = await this.prisma.mantenimiento.findMany({
+      where: { bus: { empresaId } },
+      select: { repuesto: true, taller: true, proveedor: true },
+      orderBy: { fecha: 'desc' },
+      take: 1000,
+    });
+    const unicos = (campo: 'repuesto' | 'taller' | 'proveedor') => {
+      const m = new Map<string, string>();
+      for (const f of filas) {
+        const t = f[campo]?.trim();
+        if (t && !m.has(claveNombre(t))) m.set(claveNombre(t), t);
+      }
+      return [...m.values()].sort((a, b) => a.localeCompare(b, 'es'));
+    };
+    return { repuestos: unicos('repuesto'), talleres: unicos('taller'), proveedores: unicos('proveedor') };
+  }
+
+  /** Cuánto duran las piezas en esta flota frente a lo normal, en palabras del propietario. */
+  async duracion(empresaId: number) {
+    const aCientos = (n: number) => Math.round(n / 100) * 100;
+    return (await this.modelo(empresaId)).map((p) => ({
+      piezaId: p.piezaId,
+      nombre: p.nombre,
+      sistema: p.sistema,
+      revisarKm: aCientos(p.km70),
+      normalKm: aCientos(p.km70Base),
+      cambios: p.observaciones,
+      fallas: p.fallas,
+    }));
+  }
+
+  /** Vista técnica del equipo: parámetros y vidas de cada pieza. No se muestra a los clientes. */
   async modelo(empresaId: number) {
-    const [piezas, ajustes, obs] = await Promise.all([
-      this.prisma.pieza.findMany({ orderBy: { id: 'asc' } }),
+    const piezas = await this.prisma.pieza.findMany({ orderBy: { id: 'asc' } });
+    const [ajustes, obs] = await Promise.all([
       this.riesgo.ajustes(empresaId),
-      this.riesgo.observaciones(empresaId),
+      this.riesgo.observaciones(empresaId, piezas),
     ]);
-    return piezas.map((p) => {
+    // El riesgo de un sistema sale de sus partes, así que solo se muestran las partes
+    const sistemas = new Map(piezas.map((p) => [p.id, p]));
+    const conPartes = new Set(piezas.map((p) => p.sistemaPadreId));
+    return piezas.filter((p) => !conPartes.has(p.id)).sort((a, b) => (a.sistemaPadreId ?? a.id) - (b.sistemaPadreId ?? b.id)).map((p) => {
       const a = ajustes.get(p.id)!;
       const vidas = obs.get(p.id) ?? [];
       return {
         piezaId: p.id,
         clave: p.clave,
         nombre: p.nombre,
+        sistema: p.sistemaPadreId ? sistemas.get(p.sistemaPadreId)?.nombre ?? null : null,
         beta: p.beta,
         ...a,
         km70Base: Math.round(kmParaRiesgo(UMBRAL_CRITICO, p.beta, a.etaBase)),

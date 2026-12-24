@@ -1,19 +1,36 @@
 ion-content.bm-panel { --background: var(--bg); }
-.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
 .lateral { background: var(--navy); color: #c9d3e6; padding: 22px 16px; display: flex; flex-direction: column; gap: 6px; }
 .logo { height: 32px; width: auto; background: #fff; border-radius: 8px; padding: 4px 8px; align-self: flex-start; }
 .empresa { font-size: .85rem; margin: 10px 0 18px; }
-nav { display: flex; flex-direction: column; gap: 2px; }
-nav a { color: #c9d3e6; text-decoration: none; padding: 10px 12px; border-radius: 10px; font-weight: 500; }
-nav a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
-nav a.activo { background: rgba(245, 184, 46, .16); color: #fff; box-shadow: inset 3px 0 0 var(--yellow); }
+.lateral nav { display: flex; flex-direction: column; gap: 2px; }
+.lateral nav a { color: #c9d3e6; text-decoration: none; padding: 10px 12px; border-radius: 10px; font-weight: 500; }
+.lateral nav a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.lateral nav a.activo { background: rgba(245, 184, 46, .16); color: #fff; box-shadow: inset 3px 0 0 var(--yellow); }
 .pie { margin-top: auto; font-size: .9rem; }
 .pie .link { color: var(--yellow-soft); }
 .contenido { padding: 32px clamp(16px, 4vw, 48px); max-width: 1200px; width: 100%; }
+.barra-movil, .pestanas, .hoja-mas, .fondo-mas { display: none; font-family: "Figtree", system-ui, sans-serif; }
+
 @media (max-width: 800px) {
-  .shell { grid-template-columns: 1fr; }
-  .lateral { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; }
-  .empresa, .pie p { display: none; }
-  nav { flex-direction: row; flex-wrap: wrap; }
-  .pie { margin: 0 0 0 auto; }
+  .shell { display: block; min-height: 0; }
+  .lateral { display: none; }
+  .contenido { padding: 20px 16px 28px; }
+
+  .barra-movil { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; background: var(--navy); color: #c9d3e6; font-size: .85rem; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
+  .barra-movil .logo { display: block; }
+  .barra-movil span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .pestanas { display: grid; grid-template-columns: repeat(5, 1fr); flex: none; z-index: 3; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .pestanas a, .pestanas button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 56px; padding: 8px 2px 6px; background: none; border: 0; font: inherit; font-size: .76rem; font-weight: 600; color: var(--muted); text-decoration: none; cursor: pointer; }
+  .pestanas svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .pestanas .activo { color: var(--red); }
+
+  .fondo-mas { display: block; position: absolute; inset: 0; z-index: 2; background: rgba(11, 23, 45, .45); }
+  .hoja-mas { display: block; position: absolute; left: 0; right: 0; bottom: calc(57px + env(safe-area-inset-bottom)); z-index: 3; background: #fff; border-radius: 18px 18px 0 0; padding: 10px 16px; }
+  .hoja-mas a, .hoja-mas button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0 6px; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; font-weight: 600; font-size: 1rem; color: var(--navy); text-decoration: none; text-align: left; cursor: pointer; }
+  .hoja-mas a:first-child { border-top: 0; }
+  .hoja-mas a.activo { color: var(--red); }
+  .hoja-mas button { color: var(--red-dark); }
+  .hoja-mas small { font-weight: 400; color: var(--muted); }
 }

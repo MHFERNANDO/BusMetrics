@@ -50,6 +50,10 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.prod.ts"
+                },
+                {
+                  "replace": "src/environments/rutas-tecnicas.ts",
+                  "with": "src/environments/rutas-tecnicas.prod.ts"
                 }
               ],
               "optimization": {
@@ -60,6 +64,18 @@
                 },
                 "fonts": false
               }
+            },
+            "celular": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.celular.ts"
+                },
+                {
+                  "replace": "src/environments/rutas-tecnicas.ts",
+                  "with": "src/environments/rutas-tecnicas.prod.ts"
+                }
+              ]
             },
             "development": {
               "optimization": false,

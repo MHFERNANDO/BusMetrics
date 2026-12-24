@@ -181,7 +181,7 @@ export class TurnoPage implements ViewWillEnter, OnDestroy {
         this.cerrando.set(false);
         this.error.set(mensajeError(e));
         // El turno sigue abierto: se vuelve a encender el GPS
-        this.odo.iniciar(t.id, this.odo.kmTurno());
+        this.odo.iniciar(t.id, this.odo.kmConfirmados());
       },
     });
   }

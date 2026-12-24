@@ -16,26 +16,31 @@ export interface Usuario {
 
 export interface SaludPieza {
   piezaId: number;
-  clave: string;
   nombre: string;
-  kmAlCambio: number;
   kmUso: number;
-  riesgoBase: number;
   riesgo: number;
-  conSintoma: boolean;
-  kmRestantes: number;
-  estado: Estado;
-  beta: number;
-  eta: number;
-  horizonteKm: number;
-  horizonteDias: number | null;
   riesgoProximo: number;
+  conSintoma: boolean;
+  estado: Estado;
+  kmRestantes: number;
   diasRestantes: number | null;
-  modelo: AjusteEta;
-  sistemaPadreId?: number | null;
+  horizonteDias: number | null;
+  horizonteKm: number;
+  /** Ajuste periódico: no suma al riesgo del sistema. */
+  esAjuste: boolean;
   subPiezas?: SaludPieza[];
-  subPiezaCritica?: { clave: string; nombre: string; riesgo: number } | null;
+  subPiezaCritica?: { nombre: string; riesgo: number } | null;
+}
 
+/** Cuánto dura una pieza en esta flota frente a lo normal. */
+export interface DuracionPieza {
+  piezaId: number;
+  nombre: string;
+  sistema: string | null;
+  revisarKm: number;
+  normalKm: number;
+  cambios: number;
+  fallas: number;
 }
 
 export type Confianza = 'CATALOGO' | 'BAJA' | 'MEDIA' | 'ALTA';
@@ -86,6 +91,8 @@ export interface Mantenimiento {
   tipo: TipoMantenimiento;
   descripcion: string;
   repuesto: string | null;
+  taller: string | null;
+  proveedor: string | null;
   costo: string; // Decimal llega como texto
   kmBus: number;
   kmPieza: number | null;
@@ -100,6 +107,23 @@ export interface MantenimientoFlota extends Omit<Mantenimiento, 'costo' | 'pieza
   pieza: { id: number; nombre: string } | null;
 }
 
+/** Gasto agrupado por repuesto, taller o proveedor. */
+export interface GrupoGasto {
+  nombre: string;
+  cantidad: number;
+  correctivos: number;
+  gasto: number;
+  costoPromedio: number;
+  vidaPromedio: number | null;
+}
+
+/** Nombres ya usados en la flota, para sugerirlos al escribir. */
+export interface Sugerencias {
+  repuestos: string[];
+  talleres: string[];
+  proveedores: string[];
+}
+
 export interface HistorialTaller {
   items: MantenimientoFlota[];
   resumen: {
@@ -110,6 +134,9 @@ export interface HistorialTaller {
     correctivos: { cantidad: number; gasto: number };
     porMes: { mes: string; preventivo: number; correctivo: number }[];
     porPieza: { piezaId: number; nombre: string; cambios: number; fallas: number; gasto: number; vidaPromedio: number | null }[];
+    porRepuesto: GrupoGasto[];
+    porTaller: GrupoGasto[];
+    porProveedor: GrupoGasto[];
     porBus: { busId: number; codigo: string; activo: boolean; cantidad: number; gasto: number }[];
   };
 }
@@ -122,10 +149,12 @@ export interface FiltrosHistorial {
   hasta?: string | null;
 }
 
+/** Solo para la vista técnica del equipo. */
 export interface ModeloPieza extends AjusteEta {
   piezaId: number;
   clave: string;
   nombre: string;
+  sistema: string | null;
   beta: number;
   km70Base: number;
   km70: number;
@@ -159,10 +188,8 @@ export interface DetalleBus extends SaludBus {
 
 export interface Pieza {
   id: number;
-  clave: string;
+  sistemaPadreId: number | null;
   nombre: string;
-  beta: number;
-  eta: number;
 }
 
 export interface Chofer {

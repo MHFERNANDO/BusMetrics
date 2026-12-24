@@ -2,6 +2,10 @@
 h1 { margin-bottom: 18px; }
 form { max-width: 760px; }
 h2 { margin-top: 26px; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
 .btn { margin-top: 24px; }
 @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--red-dark); font-weight: 600; font-size: .9rem; }
+details label { margin-top: 10px; font-size: .88rem; }

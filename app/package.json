@@ -6,6 +6,7 @@
     "start": "ng serve --port 8100",
     "start:red": "ng serve --host 0.0.0.0 --port 8100",
     "build": "ng build",
+    "android:local": "ng build --configuration production,celular && npx cap sync android && npx cap open android",
     "android": "ng build && npx cap sync android && npx cap open android"
   },
   "dependencies": {

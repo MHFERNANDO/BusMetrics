@@ -159,7 +159,8 @@ export class CurvaWeibullComponent {
 
   ticksX = computed(() => {
     const max = this.xMax();
-    const paso = max > 60000 ? 20000 : max > 30000 ? 10000 : 5000;
+    // Como máximo seis números en el eje, para que no se encimen
+    const paso = [5000, 10000, 20000, 25000, 50000, 100000].find((p) => max / p <= 6) ?? Math.ceil(max / 6 / 100000) * 100000;
     return Array.from({ length: Math.floor(max / paso) + 1 }, (_, i) => i * paso);
   });
 

@@ -49,8 +49,10 @@ const PIEZAS = [
   },
 ];
 
-// Sub-piezas que componen el sistema en serie de FRENOS
-// Sub-piezas agrupadas por la clave de su pieza padre
+// Sub-piezas agrupadas por la clave de su sistema. El riesgo del sistema sale de ellas, en serie.
+// La de mayor pesoCritico es la parte principal: aprende de los cambios registrados al sistema completo.
+// pesoCritico 0 = ajuste periódico: se muestra, pero no suma al riesgo del sistema.
+// Las zapatas usan el η del informe para frenos (16.000 km); así el BUS-01 mantiene su alerta.
 const SUBPIEZAS_POR_PADRE: Record<
   string,
   {
@@ -65,7 +67,7 @@ const SUBPIEZAS_POR_PADRE: Record<
   }[]
 > = {
     FRENOS: [
-    { clave: 'FRENOS_PASTILLAS', nombre: 'Pastillas y zapatas', beta: 2.4, eta: 40000, sintoma: 'VIBRACION_FRENOS', pSintomaFalla: 0.85, pSintomaSinFalla: 0.29, pesoCritico: 1.0 },
+    { clave: 'FRENOS_PASTILLAS', nombre: 'Pastillas y zapatas', beta: 2.4, eta: 16000, sintoma: 'VIBRACION_FRENOS', pSintomaFalla: 0.85, pSintomaSinFalla: 0.29, pesoCritico: 1.0 },
     { clave: 'FRENOS_DISCOS', nombre: 'Discos y tambores', beta: 2.7, eta: 140000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 0.9 },
     { clave: 'FRENOS_SECADOR', nombre: 'Cartucho secador de aire', beta: 2.5, eta: 80000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 0.8 },
     { clave: 'FRENOS_VALVULAS', nombre: 'Válvulas y mangueras de freno', beta: 2.0, eta: 120000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 0.9 },
@@ -83,7 +85,7 @@ const SUBPIEZAS_POR_PADRE: Record<
   NEUMATICOS_DEL: [
     { clave: 'NEU_DEL_IZQ', nombre: 'Neumático delantero izquierdo', beta: 2.6, eta: 40000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 1.0 },
     { clave: 'NEU_DEL_DER', nombre: 'Neumático delantero derecho', beta: 2.6, eta: 40000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 1.0 },
-    { clave: 'NEU_ALINEACION', nombre: 'Alineación y balanceo', beta: 2.0, eta: 20000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 0.6 },
+    { clave: 'NEU_ALINEACION', nombre: 'Alineación y balanceo', beta: 2.0, eta: 20000, sintoma: null, pSintomaFalla: null, pSintomaSinFalla: null, pesoCritico: 0 },
   ],
 };
 
@@ -105,8 +107,7 @@ async function main() {
     });
   }
 
-  // 2. Crear/actualizar sub-piezas vinculadas al sistema padre FRENOS
-    // 2. Crear/actualizar todas las sub-piezas enlazadas a su sistema padre
+  // 2. Crear/actualizar todas las sub-piezas enlazadas a su sistema padre
   for (const [clavePadre, subPiezas] of Object.entries(SUBPIEZAS_POR_PADRE)) {
     const padre = await prisma.pieza.findUniqueOrThrow({ where: { clave: clavePadre } });
     for (const sp of subPiezas) {
@@ -160,6 +161,7 @@ async function main() {
 
   await sembrarTurnos(empresa.id);
   await sembrarHistorial(empresa.id);
+  await sembrarTalleres(empresa.id);
   console.log('Listo. Usuarios: admin@busmetrics.ec / luis@busmetrics.ec / maria@busmetrics.ec, clave: busmetrics123');
 }
 
@@ -245,6 +247,21 @@ async function sembrarTurnos(empresaId: number) {
  * Solo se crea si la empresa todavía no tiene mantenimientos.
  */
 async function sembrarHistorial(empresaId: number) {
+  // Bases creadas antes: el BUS-00 traía tres cambios de zapatas a ~38.000 km que contradecían el caso
+  // del informe (~16.000 km). Se quitan solo esos tres registros de ejemplo.
+  await prisma.mantenimiento.deleteMany({
+    where: {
+      bus: { empresaId, codigo: 'BUS-00', activo: false },
+      pieza: { clave: 'FRENOS_PASTILLAS' },
+      descripcion: {
+        in: [
+          'Pastillas delanteras en el límite de desgaste',
+          'Cambio preventivo de pastillas y zapatas',
+          'Vibración al frenar en bajada',
+        ],
+      },
+    },
+  });
   if (await prisma.mantenimiento.count({ where: { bus: { empresaId } } })) return;
   const admin = await prisma.usuario.findUniqueOrThrow({ where: { email: 'admin@busmetrics.ec' } });
   const piezas = new Map((await prisma.pieza.findMany()).map((p) => [p.clave, p]));
@@ -264,11 +281,6 @@ async function sembrarHistorial(empresaId: number) {
       { km: 14900, t: 'C', desc: 'Zapatas gastadas hasta el remache', repuesto: 'Juego de zapatas delanteras', costo: 240 },
       { km: 14200, t: 'P', desc: 'Cambio preventivo de zapatas posteriores', repuesto: 'Zapatas posteriores', costo: 200 },
       { km: 16600, t: 'C', desc: 'Vibración fuerte al frenar', repuesto: 'Zapatas y tambor rectificado', costo: 310 },
-    ],
-    FRENOS_PASTILLAS: [
-      { km: 38000, t: 'C', desc: 'Pastillas delanteras en el límite de desgaste', repuesto: 'Juego de pastillas', costo: 160 },
-      { km: 35000, t: 'P', desc: 'Cambio preventivo de pastillas y zapatas', repuesto: 'Pastillas y zapatas', costo: 150 },
-      { km: 41000, t: 'C', desc: 'Vibración al frenar en bajada', repuesto: 'Juego de zapatas delanteras', costo: 175 },
     ],
     FRENOS_DISCOS: [
       { km: 132000, t: 'P', desc: 'Rectificado y cambio de discos por espesor mínimo', repuesto: 'Discos delanteros', costo: 420 },
@@ -342,6 +354,31 @@ async function sembrarHistorial(empresaId: number) {
         kmBus: m.km,
         fecha: new Date(Date.now() - m.dias * 86_400_000),
         registradoPorId: admin.id,
+      },
+    });
+  }
+}
+
+/** Talleres y proveedores inventados para los mantenimientos de ejemplo que aún no los tienen. */
+async function sembrarTalleres(empresaId: number) {
+  const ejemplos = await prisma.mantenimiento.findMany({
+    where: { bus: { empresaId, codigo: 'BUS-00', activo: false }, taller: null, proveedor: null },
+    include: { pieza: { include: { sistemaPadre: true } } },
+    orderBy: { kmBus: 'asc' },
+  });
+  const talleres: Record<string, string> = {
+    FRENOS: 'Taller de frenos (ejemplo)',
+    VALVULAS_AIRE: 'Taller de frenos (ejemplo)',
+    EMBRAGUE: 'Mecánica general (ejemplo)',
+    NEUMATICOS_DEL: 'Vulcanizadora (ejemplo)',
+  };
+  for (const [i, m] of ejemplos.entries()) {
+    const sistema = m.pieza?.sistemaPadre?.clave ?? m.pieza?.clave ?? '';
+    await prisma.mantenimiento.update({
+      where: { id: m.id },
+      data: {
+        taller: talleres[sistema] ?? 'Mecánica general (ejemplo)',
+        proveedor: i % 3 === 0 ? 'Almacén de repuestos B (ejemplo)' : 'Almacén de repuestos A (ejemplo)',
       },
     });
   }

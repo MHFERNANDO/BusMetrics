@@ -4,7 +4,7 @@ import { Geolocation, Position } from '@capacitor/geolocation';
 import { ApiService } from './api.service';
 
 const PRECISION_MAX_M = 50;     // Tolerancia un poco mayor para interiores/valles en Cuenca
-const MOVIMIENTO_MIN_M = 10;    // Evita ruido de GPS parado
+const MOVIMIENTO_MIN_M = 10;    // Mínimo para contar; con mala señal se exige más (ver alLeer)
 const VELOCIDAD_MAX_KMH = 120;  // Descarta saltos imposibles
 const ENVIAR_CADA_KM = 0.05;   // Cada 50 metros
 const ENVIAR_CADA_MS = 10_000; // Cada 10 segundos
@@ -57,6 +57,9 @@ export class OdometroService {
 
     window.addEventListener('online', this.listenerOnline);
     await this.iniciarGps();
+    // El sistema suelta la pantalla al cambiar de app; se vuelve a pedir al regresar
+    document.addEventListener('visibilitychange', this.pedirPantalla);
+    this.pedirPantalla();
     this.timer = setInterval(() => this.enviar(), ENVIAR_CADA_MS);
   }
 
@@ -100,6 +103,9 @@ export class OdometroService {
 
   async detener() {
     window.removeEventListener('online', this.listenerOnline);
+    document.removeEventListener('visibilitychange', this.pedirPantalla);
+    this.pantalla?.release().catch(() => {});
+    this.pantalla = null;
     if (this.watchId) {
       await Geolocation.clearWatch({ id: this.watchId });
       this.watchId = null;
@@ -113,6 +119,22 @@ export class OdometroService {
     await this.enviar();
     this.estado.set('apagado');
   }
+
+  /** Km que el servidor ya recibió (sin los que faltan por enviar). */
+  kmConfirmados() {
+    return Math.max(0, this.kmTurno() - this.pendiente);
+  }
+
+  /** Mantiene la pantalla encendida durante el turno: con la pantalla apagada el GPS deja de leer. */
+  private pantalla: { release(): Promise<void> } | null = null;
+  private pedirPantalla = async () => {
+    if (document.hidden || !this.watchId) return;
+    try {
+      this.pantalla = await (navigator as any).wakeLock?.request('screen') ?? null;
+    } catch {
+      // Sin soporte o con ahorro de batería: el chofer tendrá que mantenerla encendida
+    }
+  };
 
   olvidarTurno() {
     this.turnoId = null;
@@ -129,7 +151,7 @@ export class OdometroService {
     this.acumular(km, true);
   }
 
-    private alLeer(pos: Position) {
+  private alLeer(pos: Position) {
     const { latitude: lat, longitude: lng, accuracy } = pos.coords;
 
     // Siempre activamos el estado y mostramos la coordenada si llega una lectura válida
@@ -146,7 +168,9 @@ export class OdometroService {
     }
 
     const metros = distanciaMetros(this.ultimo, ahora);
-    if (metros < MOVIMIENTO_MIN_M) return;
+    // Un movimiento menor que el error de la lectura puede ser ruido con el bus parado: se espera
+    // sin mover el punto anterior, así el tramo no se pierde cuando el bus sí avanza.
+    if (metros < Math.max(MOVIMIENTO_MIN_M, accuracy)) return;
 
     const horas = (ahora.t - this.ultimo.t) / 3_600_000;
     const kmh = horas > 0 ? metros / 1000 / horas : Infinity;

@@ -1,0 +1,58 @@
+<h1>Cuánto duran sus piezas</h1>
+<p class="muted intro">A los cuántos kilómetros conviene revisar cada pieza en sus buses. Mientras más cambios registre, más exacto se vuelve.</p>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (sistemas(); as lista) {
+  @if (alerta(); as a) {
+    <div class="alerta">
+      <b>{{ a.nombre }}: en su flota se gastan antes de lo normal.</b>
+      <span>Se dañaron {{ a.fallas }} de {{ a.cambios }} veces antes de cambiarlas. Compare el repuesto y el taller en el <a routerLink="/panel/mantenimientos">historial</a>.</span>
+    </div>
+  }
+
+  <p class="leyenda">
+    <span><i class="muestra-barra"></i>En su flota</span>
+    <span><i class="muestra-raya"></i>Lo normal</span>
+  </p>
+
+  @for (s of lista; track s.nombre) {
+    <section class="tarjeta">
+      <h2>{{ s.nombre }}</h2>
+      <ul>
+        @for (f of s.filas; track f.piezaId) {
+          <li [class]="f.tono">
+            <div class="que">
+              <b>{{ f.nombre }}</b>
+              <small>
+                @if (f.cambios === 0) {
+                  Todavía sin cambios registrados
+                } @else {
+                  {{ f.cambios }} {{ f.cambios === 1 ? 'cambio registrado' : 'cambios registrados' }}{{ f.fallas ? ', ' + f.fallas + ' por daño' : '' }}
+                }
+              </small>
+            </div>
+            <div class="medida" aria-hidden="true">
+              <span class="pista"><i [style.width.%]="f.anchoSuyo"></i><u [style.left.%]="f.anchoNormal"></u></span>
+            </div>
+            <div class="cuando">
+              <b>Revisar a los {{ f.revisarKm | number: '1.0-0' }} km</b>
+              <small>
+                @switch (f.tono) {
+                  @case ('antes') { {{ -f.diferencia | percent: '1.0-0' }} antes de lo normal }
+                  @case ('mas') { {{ f.diferencia | percent: '1.0-0' }} más de lo normal }
+                  @case ('igual') { Dura lo normal }
+                  @default { Valor normal, hasta tener datos suyos }
+                }
+              </small>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+} @else if (!error()) {
+  <p class="muted">Cargando…</p>
+}

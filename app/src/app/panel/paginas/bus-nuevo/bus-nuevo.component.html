@@ -16,18 +16,28 @@
       <input id="linea" name="linea" [(ngModel)]="form.linea" placeholder="Línea 100 Ricaurte – Baños">
     </div>
     <div>
-      <label for="km">Kilometraje actual del bus</label>
+      <label for="km">Kilometraje actual (lo que marca el tablero)</label>
       <input id="km" name="km" type="number" min="0" [(ngModel)]="form.kmTotal">
     </div>
   </div>
 
-  <h2>¿Hace cuánto se cambió cada pieza?</h2>
-  <p class="muted">Ponga los kilómetros que lleva cada pieza desde su último cambio. Si no sabe, déjelo en 0 y lo corrige después del próximo mantenimiento.</p>
+  <h2>¿Hace cuánto se cambió cada sistema?</h2>
+  <p class="muted">Ponga los kilómetros que lleva desde el último cambio. Si no sabe, déjelo en 0 y lo corrige después. Si cambió solo una parte, ábrala en "Detallar por parte".</p>
   <div class="grid2">
-    @for (p of piezas(); track p.id) {
+    @for (s of sistemas(); track s.sistema.id) {
       <div>
-        <label [for]="'p' + p.id">{{ p.nombre }} (km)</label>
-        <input [id]="'p' + p.id" [name]="'p' + p.id" type="number" min="0" [(ngModel)]="kmPieza[p.id]">
+        <label [for]="'p' + s.sistema.id">{{ s.sistema.nombre }} (km)</label>
+        <input [id]="'p' + s.sistema.id" [name]="'p' + s.sistema.id" type="number" min="0" [(ngModel)]="kmPieza[s.sistema.id]">
+        @if (s.partes.length) {
+          <details>
+            <summary>Detallar por parte</summary>
+            @for (p of s.partes; track p.id) {
+              <label [for]="'p' + p.id">{{ p.nombre }} (km)</label>
+              <input [id]="'p' + p.id" [name]="'p' + p.id" type="number" min="0" [(ngModel)]="kmPieza[p.id]"
+                     [placeholder]="'Igual que el sistema: ' + (kmPieza[s.sistema.id] || 0)">
+            }
+          </details>
+        }
       </div>
     }
   </div>

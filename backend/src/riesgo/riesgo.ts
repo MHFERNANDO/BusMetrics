@@ -162,6 +162,36 @@ export function evaluarPieza(
   };
 }
 
+/** Más de este tiempo atrás no se mira para calcular el ritmo del bus. */
+export const DIAS_RITMO = 30;
+
+/**
+ * Km por día del bus en los últimos 30 días. Si empezó a usar la app hace menos,
+ * se divide para los días que lleva, no para 30; si no, el ritmo saldría muy bajo.
+ */
+export function ritmoDiario(km: number, primerTurno: Date, ahora = new Date()): number | null {
+  if (!(km > 0)) return null;
+  const dias = Math.ceil((ahora.getTime() - primerTurno.getTime()) / 86_400_000);
+  return Number((km / Math.min(DIAS_RITMO, Math.max(1, dias))).toFixed(1));
+}
+
+/** Km que faltan para que un sistema en serie llegue a un riesgo dado (sin contar síntomas). */
+export function kmParaRiesgoSerie(riesgo: number, partes: { kmUso: number; beta: number; eta: number }[]): number {
+  if (!partes.length) return 0;
+  const meta = -Math.log(1 - riesgo);
+  const desgaste = (x: number) => partes.reduce((s, p) => s + Math.pow((p.kmUso + x) / p.eta, p.beta), 0);
+  if (desgaste(0) >= meta) return 0;
+  let bajo = 0;
+  let alto = 1000;
+  while (desgaste(alto) < meta) alto *= 2;
+  for (let i = 0; i < 50; i++) {
+    const medio = (bajo + alto) / 2;
+    if (desgaste(medio) < meta) bajo = medio;
+    else alto = medio;
+  }
+  return alto;
+}
+
 /** El estado del bus es el de su pieza más comprometida. */
 export function estadoBus(riesgos: number[]): Estado {
   return estadoPorRiesgo(riesgos.length ? Math.max(...riesgos) : 0);

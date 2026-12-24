@@ -33,7 +33,7 @@
             <span class="estado">{{ estadoTexto[b.estado] }}</span>
             <span class="riesgo">
               <span class="barra"><i [style.width.%]="b.riesgoMax * 100" [class]="b.estado.toLowerCase()"></i></span>
-              {{ b.riesgoMax | percent: '1.0-0' }}
+              <b>{{ b.riesgoMax | percent: '1.0-0' }}</b>
             </span>
             <span class="km">{{ b.kmTotal | number: '1.0-0' }} km</span>
             <span class="avisos">

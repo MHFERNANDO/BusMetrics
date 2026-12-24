@@ -1,3 +1,8 @@
+<header class="barra-movil">
+  <a routerLink="/panel/flota" aria-label="Ir a la flota"><img src="logo.svg" alt="BusMetrics" class="logo"></a>
+  <span>{{ auth.usuario()?.empresa }}</span>
+</header>
+
 <ion-content class="bm-panel">
 <div class="shell">
   <aside class="lateral">
@@ -7,7 +12,7 @@
       <a routerLink="/panel/flota" routerLinkActive="activo">Flota</a>
       <a routerLink="/panel/turnos" routerLinkActive="activo">Turnos de la cooperativa</a>
       <a routerLink="/panel/mantenimientos" routerLinkActive="activo">Historial de taller</a>
-      <a routerLink="/panel/modelo" routerLinkActive="activo">Modelo predictivo</a>
+      <a routerLink="/panel/duracion" routerLinkActive="activo">Duración de piezas</a>
       <a routerLink="/panel/reportes" routerLinkActive="activo">Reportes de choferes</a>
       <a routerLink="/panel/choferes" routerLinkActive="activo">Choferes</a>
       <a routerLink="/panel/buses/nuevo" routerLinkActive="activo">Agregar bus</a>
@@ -23,3 +28,32 @@
   </main>
 </div>
 </ion-content>
+
+<!-- Menú inferior: solo en celular y tablet -->
+@if (mas()) {
+  <div class="fondo-mas" (click)="mas.set(false)"></div>
+  <div class="hoja-mas" id="menu-mas">
+    <a routerLink="/panel/duracion" routerLinkActive="activo" (click)="mas.set(false)">Duración de piezas</a>
+    <a routerLink="/panel/choferes" routerLinkActive="activo" (click)="mas.set(false)">Choferes</a>
+    <a routerLink="/panel/buses/nuevo" routerLinkActive="activo" (click)="mas.set(false)">Agregar bus</a>
+    <a routerLink="/panel/plan" routerLinkActive="activo" (click)="mas.set(false)">Mi plan</a>
+    <button type="button" (click)="auth.salir()">Cerrar sesión <small>{{ auth.usuario()?.nombre }}</small></button>
+  </div>
+}
+<nav class="pestanas" aria-label="Menú principal">
+  <a routerLink="/panel/flota" routerLinkActive="activo" (click)="mas.set(false)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M8 17v2.5M16 17v2.5M8 14h.01M16 14h.01"/></svg>Flota
+  </a>
+  <a routerLink="/panel/turnos" routerLinkActive="activo" (click)="mas.set(false)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Turnos
+  </a>
+  <a routerLink="/panel/mantenimientos" routerLinkActive="activo" (click)="mas.set(false)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 2 2.6-.9a4 4 0 0 1-5.6 4L8.4 19.7a2 2 0 0 1-2.9-2.9l6.6-6.7a4 4 0 0 1 2.4-3.6z"/></svg>Taller
+  </a>
+  <a routerLink="/panel/reportes" routerLinkActive="activo" (click)="mas.set(false)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 19h18zM12 10v4M12 16.5h.01"/></svg>Reportes
+  </a>
+  <button type="button" (click)="mas.set(!mas())" [class.activo]="mas()" [attr.aria-expanded]="mas()" aria-controls="menu-mas">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más
+  </button>
+</nav>

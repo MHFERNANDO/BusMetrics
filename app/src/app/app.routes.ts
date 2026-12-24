@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { rutasTecnicas } from '../environments/rutas-tecnicas';
 import { inicioPorRol, soloAdmin, soloChofer, soloInvitado } from './compartido/auth.guard';
 
 /**
@@ -26,7 +27,9 @@ export const routes: Routes = [
       { path: 'buses/nuevo', loadComponent: () => import('./panel/paginas/bus-nuevo/bus-nuevo.component').then((m) => m.BusNuevoComponent) },
       { path: 'buses/:id', loadComponent: () => import('./panel/paginas/bus-detalle/bus-detalle.component').then((m) => m.BusDetalleComponent) },
       { path: 'mantenimientos', loadComponent: () => import('./panel/paginas/mantenimientos/mantenimientos.component').then((m) => m.MantenimientosComponent) },
-      { path: 'modelo', loadComponent: () => import('./panel/paginas/modelo/modelo.component').then((m) => m.ModeloComponent) },
+      { path: 'duracion', loadComponent: () => import('./panel/paginas/duracion/duracion.component').then((m) => m.DuracionComponent) },
+      { path: 'modelo', redirectTo: 'duracion' },
+      ...rutasTecnicas,
       { path: 'reportes', loadComponent: () => import('./panel/paginas/reportes/reportes.component').then((m) => m.ReportesComponent) },
       { path: 'choferes', loadComponent: () => import('./panel/paginas/choferes/choferes.component').then((m) => m.ChoferesComponent) },
       { path: 'plan', loadComponent: () => import('./panel/paginas/plan/plan.component').then((m) => m.PlanComponent) },

@@ -4,13 +4,17 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   AjusteEta,
   ajustarEta,
+  DIAS_RITMO,
   Estado,
   estadoBus,
   evaluarPieza,
   evaluarSistemaEnSerie,
+  kmParaRiesgoSerie,
   Observacion,
   ResultadoPieza,
+  ritmoDiario,
   SubPiezaEvaluada,
+  UMBRAL_CRITICO,
 } from './riesgo';
 
 type BusConDatos = Bus & { piezas: (BusPieza & { pieza: Pieza })[]; reportes: Reporte[] };
@@ -40,9 +44,49 @@ export interface SaludBus {
   piezas: SaludPieza[];
 }
 
+/** Lo que ve el propietario de una pieza: resultados, no cómo se calculan. */
+export interface PiezaVisible {
+  piezaId: number;
+  nombre: string;
+  kmUso: number;
+  riesgo: number;
+  riesgoProximo: number;
+  conSintoma: boolean;
+  estado: Estado;
+  kmRestantes: number;
+  diasRestantes: number | null;
+  horizonteDias: number | null;
+  horizonteKm: number;
+  /** Ajuste periódico (alineación): se muestra, pero no suma al riesgo del sistema. */
+  esAjuste: boolean;
+  subPiezas?: PiezaVisible[];
+  subPiezaCritica?: { nombre: string; riesgo: number } | null;
+}
+
+/** El método es de BusMetrics: se copian solo estos campos, así un parámetro nuevo tampoco se filtra. */
+export function piezaVisible(p: SaludPieza): PiezaVisible {
+  return {
+    piezaId: p.piezaId, nombre: p.nombre, kmUso: p.kmUso, riesgo: p.riesgo, riesgoProximo: p.riesgoProximo,
+    conSintoma: p.conSintoma, estado: p.estado, kmRestantes: p.kmRestantes, diasRestantes: p.diasRestantes,
+    horizonteDias: p.horizonteDias, horizonteKm: p.horizonteKm, esAjuste: p.pesoCritico === 0,
+    ...(p.subPiezas ? { subPiezas: p.subPiezas.map(piezaVisible) } : {}),
+    ...(p.subPiezaCritica ? { subPiezaCritica: { nombre: p.subPiezaCritica.nombre, riesgo: p.subPiezaCritica.riesgo } } : {}),
+  };
+}
+
+export const saludVisible = (s: SaludBus) => ({ ...s, piezas: s.piezas.map(piezaVisible) });
+
 export type AjustesFlota = Map<number, AjusteEta>;
 
-const DIAS_RITMO = 30;
+/** Partes principales de un sistema: las de mayor pesoCritico. Vacío si la pieza no es un sistema. */
+export function partesPrincipales<T extends { id: number; sistemaPadreId: number | null; pesoCritico: number }>(
+  piezas: T[],
+  sistemaId: number,
+): T[] {
+  const partes = piezas.filter((p) => p.sistemaPadreId === sistemaId);
+  const mayor = Math.max(...partes.map((p) => p.pesoCritico));
+  return partes.filter((p) => p.pesoCritico === mayor);
+}
 
 @Injectable()
 export class RiesgoService {
@@ -53,41 +97,52 @@ export class RiesgoService {
     reportes: { where: { atendido: false } },
   } as const satisfies Prisma.BusInclude;
 
-    async observaciones(empresaId: number) {
+  /**
+   * Vidas observadas por pieza. Un cambio registrado al sistema completo ("Frenos y zapatas")
+   * enseña a su parte principal (la de mayor pesoCritico: las zapatas), que es la que se gasta primero.
+   */
+  async observaciones(empresaId: number, piezas: Pieza[]) {
     const cambios = await this.prisma.mantenimiento.findMany({
       where: { bus: { empresaId }, piezaId: { not: null }, kmPieza: { gt: 0 } },
       select: { piezaId: true, kmPieza: true, tipo: true },
     });
     const porPieza = new Map<number, Observacion[]>();
     for (const c of cambios) {
-      const lista = porPieza.get(c.piezaId!) ?? [];
-      lista.push({ km: c.kmPieza!, falla: c.tipo === 'CORRECTIVO' });
-      porPieza.set(c.piezaId!, lista);
+      const principales = partesPrincipales(piezas, c.piezaId!);
+      for (const id of principales.length ? principales.map((p) => p.id) : [c.piezaId!]) {
+        const lista = porPieza.get(id) ?? [];
+        lista.push({ km: c.kmPieza!, falla: c.tipo === 'CORRECTIVO' });
+        porPieza.set(id, lista);
+      }
     }
     return porPieza;
   }
 
   async ajustes(empresaId: number): Promise<AjustesFlota> {
-    const [piezas, obs] = await Promise.all([
-      this.prisma.pieza.findMany(),
-      this.observaciones(empresaId),
-    ]);
+    const piezas = await this.prisma.pieza.findMany();
+    const obs = await this.observaciones(empresaId, piezas);
     return new Map(piezas.map((p) => [p.id, ajustarEta(p.beta, p.eta, obs.get(p.id) ?? [])]));
   }
 
-    async ritmos(busIds: number[]) {
-    if (!busIds.length) return new Map();
+  /** Km por día de cada bus, con los km del tablero cuando el chofer los registró. */
+  async ritmos(busIds: number[]): Promise<Map<number, number>> {
+    const ritmos = new Map<number, number>();
+    if (!busIds.length) return ritmos;
     const desde = new Date(Date.now() - DIAS_RITMO * 86_400_000);
-    const filas = await this.prisma.turno.groupBy({
-      by: ['busId'],
-      where: { busId: { in: busIds }, inicio: { gte: desde } },
-      _sum: { kmRecorridos: true },
-    });
-    return new Map(
-      filas
-        .filter((f) => (f._sum.kmRecorridos ?? 0) > 0)
-        .map((f) => [f.busId, Number(((f._sum.kmRecorridos ?? 0) / DIAS_RITMO).toFixed(1))]),
-    );
+    const [turnos, primeros] = await Promise.all([
+      this.prisma.turno.findMany({
+        where: { busId: { in: busIds }, inicio: { gte: desde } },
+        select: { busId: true, kmRecorridos: true, kmDiferencia: true },
+      }),
+      this.prisma.turno.groupBy({ by: ['busId'], where: { busId: { in: busIds } }, _min: { inicio: true } }),
+    ]);
+    const km = new Map<number, number>();
+    for (const t of turnos) km.set(t.busId, (km.get(t.busId) ?? 0) + t.kmRecorridos + (t.kmDiferencia ?? 0));
+    for (const p of primeros) {
+      const ritmo = p._min.inicio ? ritmoDiario(km.get(p.busId) ?? 0, p._min.inicio) : null;
+      if (ritmo) ritmos.set(p.busId, ritmo);
+    }
+    return ritmos;
   }
 
   calcular(bus: BusConDatos, ajustes?: AjustesFlota, kmDia?: number | null): SaludBus {
@@ -129,34 +184,32 @@ export class RiesgoService {
           return padre;
         }
 
-        const subEvaluadas: SubPiezaEvaluada[] = hijas.map((h) => ({
-          clave: h.clave,
-          nombre: h.nombre,
-          resultado: h,
-        }));
-
+        // pesoCritico 0 = ajuste periódico (alineación): se muestra, pero no deja varado al bus
+        const enSerie = hijas.filter((h) => h.pesoCritico > 0);
+        const partes = enSerie.length ? enSerie : hijas;
+        const subEvaluadas: SubPiezaEvaluada[] = partes.map((h) => ({ clave: h.clave, nombre: h.nombre, resultado: h }));
         const sys = evaluarSistemaEnSerie(subEvaluadas);
-        const riesgoProximoSistema = 1 - hijas.reduce((acc, h) => acc * (1 - h.riesgoProximo), 1);
 
         // Desempate por pesoCritico cuando dos sub-piezas tienen el mismo riesgo
-        const ordenadas = [...hijas].sort((a, b) => {
+        const critica = [...partes].sort((a, b) => {
           const diffRiesgo = b.riesgo - a.riesgo;
-          if (Math.abs(diffRiesgo) > 0.0001) return diffRiesgo;
-          return b.pesoCritico - a.pesoCritico;
-        });
-        const critica = ordenadas[0] ?? null;
+          return Math.abs(diffRiesgo) > 0.0001 ? diffRiesgo : b.pesoCritico - a.pesoCritico;
+        })[0];
+        const kmRestantes = sys.riesgoSistema >= UMBRAL_CRITICO ? 0 : kmParaRiesgoSerie(UMBRAL_CRITICO, partes);
 
         return {
           ...padre,
+          kmUso: critica.kmUso,
+          kmAlCambio: critica.kmAlCambio,
+          riesgoBase: 1 - partes.reduce((acc, h) => acc * (1 - h.riesgoBase), 1),
           riesgo: sys.riesgoSistema,
-          riesgoProximo: riesgoProximoSistema,
+          conSintoma: partes.some((h) => h.conSintoma),
+          riesgoProximo: 1 - partes.reduce((acc, h) => acc * (1 - h.riesgoProximo), 1),
           estado: sys.estado,
-          kmRestantes: critica ? critica.kmRestantes : padre.kmRestantes,
-          diasRestantes: critica ? critica.diasRestantes : padre.diasRestantes,
+          kmRestantes,
+          diasRestantes: ritmo ? Math.round(kmRestantes / ritmo) : null,
           subPiezas: hijas,
-          subPiezaCritica: critica
-            ? { clave: critica.clave, nombre: critica.nombre, riesgo: critica.riesgo }
-            : null,
+          subPiezaCritica: { clave: critica.clave, nombre: critica.nombre, riesgo: critica.riesgo },
         };
       });
 

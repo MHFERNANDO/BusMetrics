@@ -23,6 +23,8 @@ export class EditarBusDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(30) codigo?: string;
   @IsOptional() @IsString() @MaxLength(15) placa?: string;
   @IsOptional() @IsString() @MaxLength(80) linea?: string;
+  /** Corrige la lectura del odómetro. Las piezas conservan sus km de uso. */
+  @IsOptional() @IsNumber() @Min(0) @Max(5_000_000) kmTotal?: number;
   @IsOptional() @IsBoolean() activo?: boolean;
 }
 
@@ -49,5 +51,9 @@ export class CrearMantenimientoDto {
   @IsEnum(TipoMantenimiento) tipo!: TipoMantenimiento;
   @IsString() @MinLength(3) @MaxLength(300) descripcion!: string;
   @IsOptional() @IsString() @MaxLength(120) repuesto?: string;
+  /** Taller o mecánico que hizo el trabajo. */
+  @IsOptional() @IsString() @MaxLength(120) taller?: string;
+  /** Dónde se compró el repuesto. */
+  @IsOptional() @IsString() @MaxLength(120) proveedor?: string;
   @IsNumber() @Min(0) @Max(100000) costo!: number;
 }

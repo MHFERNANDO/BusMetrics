@@ -1,7 +1,7 @@
 <div class="cabecera">
   <div>
     <h1>Historial de taller</h1>
-    <p class="muted">Todos los mantenimientos de su flota, incluidos los buses dados de baja. Cada cambio de pieza le enseña al modelo cuánto duran de verdad.</p>
+    <p class="muted">Todos los mantenimientos de su flota, incluidos los buses dados de baja. Con cada cambio, BusMetrics sabe mejor cuánto duran sus piezas.</p>
   </div>
   <div class="acciones">
     <button class="btn claro" type="button" (click)="descargarCsv()" [disabled]="!datos()?.items?.length">Descargar CSV</button>
@@ -9,7 +9,10 @@
   </div>
 </div>
 
-<form class="filtros tarjeta" (ngSubmit)="buscar()">
+<button class="btn claro ver-filtros" type="button" (click)="verFiltros.set(!verFiltros())" [attr.aria-expanded]="verFiltros()">
+  {{ verFiltros() ? 'Ocultar filtros' : hayFiltros() ? 'Filtros (activos)' : 'Filtrar' }}
+</button>
+<form class="filtros tarjeta" [class.abierto]="verFiltros()" (ngSubmit)="buscar()">
   <div>
     <label for="f-bus">Bus</label>
     <select id="f-bus" name="bus" [(ngModel)]="f.busId" (ngModelChange)="buscar()">
@@ -23,8 +26,11 @@
     <label for="f-pieza">Pieza</label>
     <select id="f-pieza" name="pieza" [(ngModel)]="f.piezaId" (ngModelChange)="buscar()">
       <option [ngValue]="null">Todas</option>
-      @for (p of piezas(); track p.id) {
-        <option [ngValue]="p.id">{{ p.nombre }}</option>
+      @for (s of sistemas(); track s.sistema.id) {
+        <option [ngValue]="s.sistema.id">{{ s.sistema.nombre }}{{ s.partes.length ? ' (todo)' : '' }}</option>
+        @for (p of s.partes; track p.id) {
+          <option [ngValue]="p.id">&nbsp;&nbsp;{{ p.nombre }}</option>
+        }
       }
     </select>
   </div>
@@ -72,46 +78,99 @@
       <bm-gasto-mensual [datos]="h.resumen.porMes" />
     </section>
 
+    <section class="tarjeta bloque">
+      <h2>Resumen por mes</h2>
+      <p class="muted chico">Toque un mes para ver qué se hizo.</p>
+      <div class="tabla-meses">
+        <table class="compacta">
+          <thead><tr><th>Mes</th><th class="num">Trabajos</th><th class="num">Preventivo</th><th class="num">Correctivo</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            @for (m of mesesVisibles(); track m.clave) {
+              <tr class="mes" [class.abierto]="mesAbierto() === m.clave">
+                <td>
+                  <button type="button" (click)="abrirMes(m.clave)" [attr.aria-expanded]="mesAbierto() === m.clave">
+                    <span class="flecha" aria-hidden="true">▸</span>{{ m.nombre }}
+                  </button>
+                </td>
+                <td class="num">{{ m.items.length }}</td>
+                <td class="num">{{ m.preventivo ? (m.preventivo | currency: 'USD') : '—' }}</td>
+                <td class="num">{{ m.correctivo ? (m.correctivo | currency: 'USD') : '—' }}</td>
+                <td class="num"><b>{{ m.total | currency: 'USD' }}</b></td>
+              </tr>
+              @if (mesAbierto() === m.clave) {
+                <tr class="actividades">
+                  <td colspan="5">
+                    <ul>
+                      @for (a of m.items; track a.id) {
+                        <li>
+                          <span class="dia">{{ a.fecha | date: 'd MMM' }} · {{ a.bus.codigo }}</span>
+                          <span class="que">
+                            {{ a.descripcion }}
+                            <small>
+                              {{ a.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}{{ a.repuesto ? ' · ' + a.repuesto : '' }}{{ a.proveedor ? ' · comprado en ' + a.proveedor : '' }}{{ a.taller ? ' · ' + a.taller : '' }}
+                            </small>
+                          </span>
+                          <span class="num">{{ a.costo | currency: 'USD' }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+          <tfoot>
+            <tr class="total"><td>Total ({{ meses().length }} {{ meses().length === 1 ? 'mes' : 'meses' }} con trabajos)</td><td class="num">{{ h.resumen.cantidad }}</td><td class="num">{{ h.resumen.preventivos.gasto | currency: 'USD' }}</td><td class="num">{{ h.resumen.correctivos.gasto | currency: 'USD' }}</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+      @if (meses().length > mesesVisibles().length || todosLosMeses()) {
+        <button class="link mas" type="button" (click)="todosLosMeses.set(!todosLosMeses())">
+          {{ todosLosMeses() ? 'Ver solo los más recientes' : 'Ver los ' + meses().length + ' meses' }}
+        </button>
+      }
+    </section>
+
     <div class="dos">
       <section class="tarjeta bloque">
         <h2>Por pieza</h2>
         @if (h.resumen.porPieza.length === 0) {
-          <p class="muted">Ningún mantenimiento de estos cambió una pieza del modelo.</p>
+          <p class="muted">Ningún mantenimiento de estos cambió una de las piezas que se vigilan.</p>
         } @else {
-          <table class="compacta">
+          <table class="compacta t-movil">
             <thead><tr><th>Pieza</th><th class="num">Cambios</th><th class="num">Por falla</th><th class="num">Duró en promedio</th><th class="num">Gasto</th></tr></thead>
             <tbody>
               @for (p of h.resumen.porPieza; track p.piezaId) {
                 <tr>
-                  <td>{{ p.nombre }}</td>
-                  <td class="num">{{ p.cambios }}</td>
-                  <td class="num">{{ p.fallas }}</td>
-                  <td class="num">{{ p.vidaPromedio != null ? (p.vidaPromedio | number: '1.0-0') + ' km' : '—' }}</td>
-                  <td class="num">{{ p.gasto | currency: 'USD' }}</td>
+                  <td class="prin">{{ p.nombre }}</td>
+                  <td class="num" data-l="Cambios">{{ p.cambios }}</td>
+                  <td class="num" data-l="Por falla">{{ p.fallas }}</td>
+                  <td class="num" data-l="Duró">{{ p.vidaPromedio != null ? (p.vidaPromedio | number: '1.0-0') + ' km' : '—' }}</td>
+                  <td class="num monto">{{ p.gasto | currency: 'USD' }}</td>
                 </tr>
               }
             </tbody>
             <tfoot>
-              <tr><td colspan="4">Otros arreglos (sin pieza del modelo)</td><td class="num">{{ gastoOtros() | currency: 'USD' }}</td></tr>
+              <tr><td colspan="4">Otros arreglos (aceite, luces, carrocería…)</td><td class="num">{{ gastoOtros() | currency: 'USD' }}</td></tr>
               <tr class="total"><td colspan="4">Total</td><td class="num">{{ h.resumen.gastoTotal | currency: 'USD' }}</td></tr>
             </tfoot>
           </table>
-          <a class="mas" routerLink="/panel/modelo">Ver qué aprendió el modelo de estos datos</a>
+          <a class="mas" routerLink="/panel/duracion">Ver cuánto duran sus piezas</a>
         }
       </section>
 
       <section class="tarjeta bloque">
         <h2>Por bus</h2>
-        <table class="compacta">
+        <table class="compacta t-movil">
           <thead><tr><th>Bus</th><th class="num">Mantenimientos</th><th class="num">Gasto</th></tr></thead>
           <tbody>
             @for (b of h.resumen.porBus; track b.busId) {
               <tr>
-                <td>
+                <td class="prin">
                   @if (b.activo) { <a [routerLink]="['/panel/buses', b.busId]">{{ b.codigo }}</a> } @else { {{ b.codigo }} <small class="muted">(dado de baja)</small> }
                 </td>
-                <td class="num">{{ b.cantidad }}</td>
-                <td class="num">{{ b.gasto | currency: 'USD' }}</td>
+                <td class="num" data-l="Mantenimientos">{{ b.cantidad }}</td>
+                <td class="num monto">{{ b.gasto | currency: 'USD' }}</td>
               </tr>
             }
           </tbody>
@@ -119,25 +178,55 @@
       </section>
     </div>
 
+    <div class="grupos">
+      @for (g of grupos(); track g.titulo) {
+        <section class="tarjeta bloque">
+          <h2>{{ g.titulo }}</h2>
+          @if (g.filas.length === 0) {
+            <p class="muted">{{ g.vacio }}</p>
+          } @else {
+            <table class="compacta t-movil">
+              <thead><tr><th>{{ g.columna }}</th><th class="num">{{ g.cuenta }}</th><th class="num">{{ g.duracion ? 'Duró en promedio' : 'Costo promedio' }}</th><th class="num">Gasto</th></tr></thead>
+              <tbody>
+                @for (x of g.filas.slice(0, 10); track x.nombre) {
+                  <tr>
+                    <td class="prin">{{ x.nombre }}</td>
+                    <td class="num" [attr.data-l]="g.cuenta">{{ x.cantidad }}</td>
+                    @if (g.duracion) {
+                      <td class="num" data-l="Duró">{{ x.vidaPromedio != null ? (x.vidaPromedio | number: '1.0-0') + ' km' : '—' }}</td>
+                    } @else {
+                      <td class="num" data-l="Promedio">{{ x.costoPromedio | currency: 'USD' }}</td>
+                    }
+                    <td class="num monto">{{ x.gasto | currency: 'USD' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (g.filas.length > 10) { <p class="muted chico">Se muestran los 10 de mayor gasto, de {{ g.filas.length }}.</p> }
+          }
+        </section>
+      }
+    </div>
+
     <section class="bloque">
       <h2>Detalle</h2>
       <div class="tabla">
-        <table>
+        <table class="t-movil">
           <thead>
             <tr><th>Fecha</th><th>Bus</th><th>Tipo</th><th>Pieza</th><th>Qué se hizo</th><th>Repuesto</th><th class="num">Km del bus</th><th class="num">Duró la pieza</th><th class="num">Costo</th></tr>
           </thead>
           <tbody>
-            @for (m of h.items; track m.id) {
+            @for (m of detalle(); track m.id) {
               <tr>
-                <td>{{ m.fecha | date: 'd MMM y' }}</td>
-                <td>{{ m.bus.codigo }}</td>
-                <td><span class="tipo" [class.corr]="m.tipo === 'CORRECTIVO'">{{ m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}</span></td>
-                <td>{{ m.pieza?.nombre || '—' }}</td>
-                <td>{{ m.descripcion }}</td>
-                <td>{{ m.repuesto || '—' }}</td>
-                <td class="num">{{ m.kmBus | number: '1.0-0' }}</td>
-                <td class="num">{{ m.kmPieza != null ? (m.kmPieza | number: '1.0-0') + ' km' : '—' }}</td>
-                <td class="num">{{ m.costo | currency: 'USD' }}</td>
+                <td data-l="Fecha">{{ m.fecha | date: 'd MMM y' }}</td>
+                <td data-l="Bus">{{ m.bus.codigo }}</td>
+                <td data-l="Tipo"><span class="tipo" [class.corr]="m.tipo === 'CORRECTIVO'">{{ m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}</span></td>
+                <td data-l="Pieza" [class.nada]="!m.pieza">{{ m.pieza?.nombre || '—' }}</td>
+                <td class="prin">{{ m.descripcion }} @if (m.taller) { <small class="sub">{{ m.taller }}</small> }</td>
+                <td data-l="Repuesto" [class.nada]="!m.repuesto && !m.proveedor">{{ m.repuesto || '—' }} @if (m.proveedor) { <small class="sub">{{ m.proveedor }}</small> }</td>
+                <td class="num" data-l="Km del bus">{{ m.kmBus | number: '1.0-0' }}</td>
+                <td class="num" data-l="Duró" [class.nada]="m.kmPieza == null">{{ m.kmPieza != null ? (m.kmPieza | number: '1.0-0') + ' km' : '—' }}</td>
+                <td class="num monto">{{ m.costo | currency: 'USD' }}</td>
               </tr>
             }
           </tbody>
@@ -148,6 +237,11 @@
           </tfoot>
         </table>
       </div>
+      @if (h.items.length > detalle().length || todoElDetalle()) {
+        <button class="link mas" type="button" (click)="todoElDetalle.set(!todoElDetalle())">
+          {{ todoElDetalle() ? 'Ver solo los más recientes' : 'Ver los ' + h.items.length + ' mantenimientos' }}
+        </button>
+      }
     </section>
   }
 } @else if (!error()) {

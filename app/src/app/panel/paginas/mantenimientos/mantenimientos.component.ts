@@ -3,8 +3,21 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../../core/api.service';
-import { FiltrosHistorial, HistorialTaller, Pieza, TipoMantenimiento } from '../../core/modelos';
+import { porSistema } from '../../core/sistemas';
+import { FiltrosHistorial, GrupoGasto, HistorialTaller, MantenimientoFlota, Pieza, TipoMantenimiento } from '../../core/modelos';
 import { GastoMensualComponent } from '../../graficos/gasto-mensual.component';
+
+interface Mes {
+  clave: string;
+  nombre: string;
+  items: MantenimientoFlota[];
+  preventivo: number;
+  correctivo: number;
+  total: number;
+}
+
+const MESES_VISIBLES = 12;
+const FILAS_DETALLE = 20;
 
 /** Historial de taller de toda la flota, con filtros, totales y descarga en CSV. */
 @Component({
@@ -20,10 +33,13 @@ export class MantenimientosComponent implements OnInit {
 
   datos = signal<HistorialTaller | null>(null);
   piezas = signal<Pieza[]>([]);
+  sistemas = computed(() => porSistema(this.piezas()));
   /** Buses que aparecen en el historial (incluye los dados de baja). */
   buses = signal<{ id: number; codigo: string; activo: boolean }[]>([]);
   error = signal('');
   cargando = signal(false);
+  /** En el celular los filtros empiezan plegados. */
+  verFiltros = signal(false);
 
   f: { busId: number | null; piezaId: number | null; tipo: TipoMantenimiento | null; desde: string; hasta: string } = {
     busId: null, piezaId: null, tipo: null, desde: '', hasta: '',
@@ -39,6 +55,46 @@ export class MantenimientosComponent implements OnInit {
   gastoOtros = computed(() => {
     const h = this.datos();
     return h ? h.items.filter((m) => !m.pieza).reduce((s, m) => s + m.costo, 0) : 0;
+  });
+
+  /** Qué se hizo y cuánto costó cada mes, del más reciente al más antiguo. */
+  meses = computed<Mes[]>(() => {
+    const mapa = new Map<string, Mes>();
+    for (const m of this.datos()?.items ?? []) {
+      // Mes calendario de Ecuador (UTC-5), igual que el servidor
+      const clave = new Date(new Date(m.fecha).getTime() - 5 * 3_600_000).toISOString().slice(0, 7);
+      const fila = mapa.get(clave) ?? { clave, nombre: nombreMes(clave), items: [], preventivo: 0, correctivo: 0, total: 0 };
+      fila.items.push(m);
+      if (m.tipo === 'CORRECTIVO') fila.correctivo += m.costo;
+      else fila.preventivo += m.costo;
+      fila.total += m.costo;
+      mapa.set(clave, fila);
+    }
+    return [...mapa.values()].sort((a, b) => b.clave.localeCompare(a.clave));
+  });
+  todosLosMeses = signal(false);
+  mesesVisibles = computed(() => (this.todosLosMeses() ? this.meses() : this.meses().slice(0, MESES_VISIBLES)));
+  /** El detalle muestra los más recientes; el resto se pide con un botón. */
+  todoElDetalle = signal(false);
+  detalle = computed(() => {
+    const items = this.datos()?.items ?? [];
+    return this.todoElDetalle() ? items : items.slice(0, FILAS_DETALLE);
+  });
+  mesAbierto = signal<string | null>(null);
+
+  abrirMes(clave: string) {
+    this.mesAbierto.update((a) => (a === clave ? null : clave));
+  }
+
+  /** Las tres formas de ver en qué y con quién se gasta. */
+  grupos = computed<{ titulo: string; columna: string; cuenta: string; vacio: string; duracion?: boolean; filas: GrupoGasto[] }[]>(() => {
+    const r = this.datos()?.resumen;
+    if (!r) return [];
+    return [
+      { titulo: 'Por repuesto', columna: 'Repuesto', cuenta: 'Veces', vacio: 'Ningún mantenimiento tiene repuesto anotado.', duracion: true, filas: r.porRepuesto },
+      { titulo: 'Por taller o mecánico', columna: 'Taller', cuenta: 'Trabajos', vacio: 'Anote el taller al registrar un mantenimiento para compararlos aquí.', filas: r.porTaller },
+      { titulo: 'Por proveedor de repuestos', columna: 'Proveedor', cuenta: 'Compras', vacio: 'Anote dónde compró el repuesto para comparar proveedores aquí.', filas: r.porProveedor },
+    ];
   });
 
   /** Los filtros actuales, para abrir la ficha imprimible con lo mismo que se ve. */
@@ -98,10 +154,10 @@ export class MantenimientosComponent implements OnInit {
       return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
     };
     const filas = [
-      ['Fecha', 'Bus', 'Tipo', 'Pieza', 'Qué se hizo', 'Repuesto', 'Km del bus', 'Km que duró la pieza', 'Costo USD', 'Registró'],
+      ['Fecha', 'Bus', 'Tipo', 'Pieza', 'Qué se hizo', 'Repuesto', 'Taller', 'Proveedor', 'Km del bus', 'Km que duró la pieza', 'Costo USD', 'Registró'],
       ...h.items.map((m) => [
         new Date(m.fecha).toLocaleDateString('es-EC'), m.bus.codigo, m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo',
-        m.pieza?.nombre ?? '', m.descripcion, m.repuesto ?? '', Math.round(m.kmBus), m.kmPieza != null ? Math.round(m.kmPieza) : '',
+        m.pieza?.nombre ?? '', m.descripcion, m.repuesto ?? '', m.taller ?? '', m.proveedor ?? '', Math.round(m.kmBus), m.kmPieza != null ? Math.round(m.kmPieza) : '',
         m.costo.toFixed(2), m.registradoPor.nombre,
       ]),
     ];
@@ -114,4 +170,10 @@ export class MantenimientosComponent implements OnInit {
     a.click();
     URL.revokeObjectURL(url);
   }
+}
+
+/** '2026-12' -> 'Diciembre 2026' */
+function nombreMes(clave: string) {
+  const t = new Intl.DateTimeFormat('es-EC', { month: 'long', timeZone: 'UTC' }).format(new Date(`${clave}-01T00:00:00Z`));
+  return `${t[0].toUpperCase()}${t.slice(1)} ${clave.slice(0, 4)}`;
 }

@@ -6,14 +6,14 @@ import { CONFIANZA_TEXTO, SINTOMA_TEXTO } from '../../core/etiquetas';
 import { ModeloPieza } from '../../core/modelos';
 import { CurvaWeibullComponent } from '../../graficos/curva-weibull.component';
 
-/** Explica el modelo predictivo y muestra qué aprendió de los mantenimientos de la flota. */
+/** Vista del equipo: fórmulas, curvas y parámetros. No existe en la versión que se publica (ver app.routes.ts). */
 @Component({
-  selector: 'bm-modelo',
+  selector: 'bm-tecnico',
   imports: [RouterLink, DecimalPipe, PercentPipe, CurvaWeibullComponent],
-  templateUrl: './modelo.component.html',
-  styleUrl: './modelo.component.css',
+  templateUrl: './tecnico.component.html',
+  styleUrl: './tecnico.component.css',
 })
-export class ModeloComponent implements OnInit {
+export class TecnicoComponent implements OnInit {
   private api = inject(ApiService);
 
   piezas = signal<ModeloPieza[]>([]);

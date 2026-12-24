@@ -128,9 +128,9 @@
   </section>
 } @else if (semana(); as s) {
   <div class="semana-nav">
-    <button class="btn chico claro" type="button" (click)="moverSemana(-1)">← Semana anterior</button>
+    <button class="btn chico claro" type="button" (click)="moverSemana(-1)">← Anterior</button>
     <strong>{{ desde() | date: 'd MMM':'UTC' }} al {{ fin() | date: 'd MMM y':'UTC' }}</strong>
-    <button class="btn chico claro" type="button" (click)="moverSemana(1)">Semana siguiente →</button>
+    <button class="btn chico claro" type="button" (click)="moverSemana(1)">Siguiente →</button>
     <button class="link" type="button" (click)="irAHoy()">Esta semana</button>
   </div>
 

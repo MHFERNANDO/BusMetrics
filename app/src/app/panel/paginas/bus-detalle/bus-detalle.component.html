@@ -8,7 +8,18 @@
   <header class="cabecera">
     <div>
       <h1>{{ b.codigo }} <span class="semaforo grande" [class]="b.estado.toLowerCase()"></span></h1>
-      <p class="muted">{{ b.linea || 'Sin línea' }} @if (b.placa) { · Placa {{ b.placa }} } · {{ b.kmTotal | number: '1.0-0' }} km registrados</p>
+      <p class="muted">{{ b.linea || 'Sin línea' }} @if (b.placa) { · Placa {{ b.placa }} } · {{ b.kmTotal | number: '1.0-0' }} km
+        @if (!editandoKm()) { <button class="link" type="button" (click)="editarKm(b)">Corregir km</button> }
+      </p>
+      @if (editandoKm()) {
+        <form class="editar km-bus" (ngSubmit)="guardarKm()">
+          <label for="km-bus">Lo que marca el tablero (km)</label>
+          <input id="km-bus" name="kmBus" type="number" min="0" [(ngModel)]="kmBusEdicion">
+          <button class="btn chico" type="submit">Guardar</button>
+          <button class="link" type="button" (click)="editandoKm.set(false)">Cancelar</button>
+          <small class="muted">Solo corrige la lectura: cada pieza conserva los km que lleva de uso.</small>
+        </form>
+      }
     </div>
     <p class="estado-bus" [class]="b.estado.toLowerCase()">{{ estadoTexto[b.estado] }}</p>
   </header>
@@ -20,9 +31,9 @@
         @if (b.kmDia) {
           Ritmo del bus: {{ b.kmDia | number: '1.0-0' }} km por día (últimos 30 días)
         } @else {
-          Sin turnos recientes: los pronósticos se dan en km, no en días
+          Sin turnos recientes: los avisos se dan en km, no en días
         }
-        · <a routerLink="/panel/modelo">Cómo calculamos esto</a>
+        · <a routerLink="/panel/duracion">Cuánto duran sus piezas</a>
       </p>
     </div>
     <div class="piezas">
@@ -37,156 +48,42 @@
             </div>
             <div class="pct-caja">
               <b class="pct" [class]="p.estado.toLowerCase()">{{ p.riesgo | percent: '1.0-0' }}</b>
-              <small>probabilidad de falla hoy</small>
+              <small>riesgo de falla hoy</small>
             </div>
           </div>
+          <span class="barra"><i [style.width.%]="p.riesgo * 100" [class]="p.estado.toLowerCase()"></i></span>
 
+          <p class="cuando"><ng-container [ngTemplateOutlet]="cuando" [ngTemplateOutletContext]="{ $implicit: p }" /></p>
           @if (p.conSintoma) {
-            <p class="sintoma">Sube por el reporte del chofer. Sin reporte sería {{ p.riesgoBase | percent: '1.0-0' }}.</p>
+            <p class="sintoma">Subió porque el chofer reportó un problema.</p>
           }
-
-                    @if (!p.subPiezas?.length) {
-            <bm-curva-weibull [beta]="p.beta" [eta]="p.eta" [etaBase]="p.modelo.etaBase" [kmUso]="p.kmUso"
-                              [riesgo]="p.riesgo" [horizonteKm]="p.horizonteKm" [horizonteDias]="p.horizonteDias" />
-          } @else {
-            <p class="muted chico">
-              Riesgo combinado en serie de {{ p.subPiezas!.length }} sub-piezas.
-              Despliegue abajo para ver la curva Weibull de cada componente.
-            </p>
-          }
-
-
-          <dl class="datos">
-            <div>
-              <dt>Probabilidad de fallar {{ p.horizonteDias ? 'en los próximos ' + p.horizonteDias + ' días' : 'en los próximos ' + (p.horizonteKm | number: '1.0-0') + ' km' }}</dt>
-              <dd [class.alto]="p.riesgoProximo >= 0.4">{{ p.riesgoProximo | percent: '1.0-0' }}</dd>
-            </div>
-            <div>
-              <dt>Llega al 70 % (revisar)</dt>
-              <dd>
-                @if (p.kmRestantes <= 0) {
-                  Ya llegó: revisar antes del próximo turno
-                } @else if (p.diasRestantes != null) {
-                  En ~{{ p.diasRestantes | number: '1.0-0' }} días ({{ p.kmRestantes | number: '1.0-0' }} km)
-                } @else {
-                  En ~{{ p.kmRestantes | number: '1.0-0' }} km
-                }
-              </dd>
-            </div>
-            <div>
-              <dt>Uso desde el último cambio</dt>
-              <dd>
-                @if (editandoPieza() === p.piezaId) {
-                  <form class="editar" (ngSubmit)="guardarPieza(p)">
-                    <input [id]="'km' + p.piezaId" name="km" type="number" min="0" [(ngModel)]="kmEdicion" aria-label="Km desde el último cambio">
-                    <button class="btn chico" type="submit">Guardar</button>
-                    <button class="link" type="button" (click)="editandoPieza.set(null)">Cancelar</button>
-                  </form>
-                } @else {
-                  {{ p.kmUso | number: '1.0-0' }} km
-                  <button class="link" type="button" (click)="editarPieza(p)">Corregir</button>
-                }
-              </dd>
-            </div>
-            <div>
-              <dt>Vida característica (η)</dt>
-              <dd>
-                {{ p.eta | number: '1.0-0' }} km
-                <small>
-                  @if (p.modelo.confianza === 'CATALOGO') {
-                    Valor del catálogo: todavía no hay cambios registrados de esta pieza
-                  } @else {
-                    Aprendido de {{ p.modelo.observaciones }} {{ p.modelo.observaciones === 1 ? 'cambio' : 'cambios' }} en su flota
-                    ({{ p.modelo.fallas }} por falla, {{ confianzaTexto[p.modelo.confianza] }}). Catálogo: {{ p.modelo.etaBase | number: '1.0-0' }} km
-                  }
-                </small>
-              </dd>
-            </div>
-          </dl>
 
           @if (p.subPiezas?.length) {
-            <div class="subpiezas-bloque">
-              <button
-                type="button"
-                class="subpiezas-toggle"
-                (click)="toggleSubPiezas(p.piezaId)"
-                [attr.aria-expanded]="estaAbierto(p.piezaId)">
-                <span>
-                  Ver desglose ({{ p.subPiezas!.length }} sub-piezas)
-                  @if (p.subPiezaCritica; as c) {
-                    · <b class="critica-label">Crítica: {{ c.nombre }} ({{ c.riesgo | percent: '1.0-0' }})</b>
-                  }
-                </span>
-                <span class="flecha" [class.abierta]="estaAbierto(p.piezaId)">▾</span>
-              </button>
-
-              @if (estaAbierto(p.piezaId)) {
-                <div class="subpiezas-grid">
-                  @for (sp of p.subPiezas; track sp.piezaId) {
-                    <article class="subpieza-card" [class]="sp.estado.toLowerCase()">
-                      <div class="pieza-top">
-                        <div>
-                          <h4>{{ sp.nombre }}</h4>
-                          <span class="chip-estado" [class]="'chip-estado ' + sp.estado.toLowerCase()">
-                            <span class="semaforo" [class]="sp.estado.toLowerCase()"></span>{{ estadoTexto[sp.estado] }}
-                          </span>
-                        </div>
-                        <div class="pct-caja">
-                          <b class="pct chico" [class]="sp.estado.toLowerCase()">{{ sp.riesgo | percent: '1.0-0' }}</b>
-                          <small>falla hoy</small>
-                        </div>
-                      </div>
-
-                      <bm-curva-weibull
-                        [beta]="sp.beta"
-                        [eta]="sp.eta"
-                        [etaBase]="sp.modelo.etaBase"
-                        [kmUso]="sp.kmUso"
-                        [riesgo]="sp.riesgo"
-                        [horizonteKm]="sp.horizonteKm"
-                        [horizonteDias]="sp.horizonteDias" />
-
-                      <dl class="datos subpieza-datos">
-                        <div>
-                          <dt>Próximos {{ sp.horizonteDias ? sp.horizonteDias + ' días' : (sp.horizonteKm | number: '1.0-0') + ' km' }}</dt>
-                          <dd [class.alto]="sp.riesgoProximo >= 0.4">{{ sp.riesgoProximo | percent: '1.0-0' }}</dd>
-                        </div>
-                        <div>
-                                                  <div>
-                          <dt>Llega al 70 % (hoy {{ sp.riesgo | percent: '1.0-0' }})</dt>
-                          <dd>
-                            @if (sp.kmRestantes <= 0) {
-                              Ya llegó ({{ sp.riesgo | percent: '1.0-0' }})
-                            } @else if (sp.diasRestantes != null) {
-                              {{ sp.riesgo | percent: '1.0-0' }} · En ~{{ sp.diasRestantes | number: '1.0-0' }} días ({{ sp.kmRestantes | number: '1.0-0' }} km)
-                            } @else {
-                              {{ sp.riesgo | percent: '1.0-0' }} · En ~{{ sp.kmRestantes | number: '1.0-0' }} km
-                            }
-                          </dd>
-                        </div>
-
-                          <dd>
-                            @if (sp.kmRestantes <= 0) {
-                              Ya llegó
-                            } @else {
-                              En ~{{ sp.kmRestantes | number: '1.0-0' }} km
-                            }
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Uso</dt>
-                          <dd>{{ sp.kmUso | number: '1.0-0' }} km</dd>
-                        </div>
-                        <div>
-                          <dt>η actual</dt>
-                          <dd>{{ sp.eta | number: '1.0-0' }} km</dd>
-                        </div>
-                      </dl>
-                    </article>
-                  }
-                </div>
-              }
-            </div>
+            @if (p.subPiezaCritica; as c) {
+              <p class="muted chico">Lo más gastado: <b>{{ c.nombre }}</b>, con {{ p.kmUso | number: '1.0-0' }} km de uso.</p>
+            }
+            <button type="button" class="subpiezas-toggle" (click)="toggleSubPiezas(p.piezaId)" [attr.aria-expanded]="estaAbierto(p.piezaId)">
+              <span>{{ estaAbierto(p.piezaId) ? 'Ocultar' : 'Ver' }} sus {{ p.subPiezas!.length }} partes</span>
+              <span class="flecha" [class.abierta]="estaAbierto(p.piezaId)" aria-hidden="true">▾</span>
+            </button>
+            @if (estaAbierto(p.piezaId)) {
+              <ul class="partes">
+                @for (sp of p.subPiezas; track sp.piezaId) {
+                  <li>
+                    <div class="parte-top">
+                      <b>{{ sp.nombre }}</b>
+                      <b class="num">{{ sp.riesgo | percent: '1.0-0' }}</b>
+                    </div>
+                    <span class="barra"><i [style.width.%]="sp.riesgo * 100" [class]="sp.estado.toLowerCase()"></i></span>
+                    <small><ng-container [ngTemplateOutlet]="cuando" [ngTemplateOutletContext]="{ $implicit: sp }" /></small>
+                    <small>Uso: <ng-container [ngTemplateOutlet]="uso" [ngTemplateOutletContext]="{ $implicit: sp }" /></small>
+                    @if (sp.esAjuste) { <small>Es un ajuste periódico: no cuenta para el riesgo de arriba.</small> }
+                  </li>
+                }
+              </ul>
+            }
+          } @else {
+            <p class="muted chico">Uso: <ng-container [ngTemplateOutlet]="uso" [ngTemplateOutletContext]="{ $implicit: p }" /></p>
           }
         </article>
       }
@@ -201,7 +98,16 @@
         <select id="m-pieza" name="pieza" [(ngModel)]="mant.piezaId">
           <option [ngValue]="null">No, fue otro arreglo</option>
           @for (p of b.piezas; track p.piezaId) {
-            <option [ngValue]="p.piezaId">{{ p.nombre }}</option>
+            @if (p.subPiezas?.length) {
+              <optgroup [label]="p.nombre">
+                <option [ngValue]="p.piezaId">{{ p.nombre }}: sistema completo</option>
+                @for (sp of p.subPiezas; track sp.piezaId) {
+                  <option [ngValue]="sp.piezaId">{{ sp.nombre }}</option>
+                }
+              </optgroup>
+            } @else {
+              <option [ngValue]="p.piezaId">{{ p.nombre }}</option>
+            }
           }
         </select>
 
@@ -215,14 +121,29 @@
         <input id="m-desc" name="descripcion" [(ngModel)]="mant.descripcion" placeholder="Cambio de zapatas delanteras">
 
         <label for="m-rep">Repuesto usado</label>
-        <input id="m-rep" name="repuesto" [(ngModel)]="mant.repuesto" placeholder="Marca o referencia">
+        <input id="m-rep" name="repuesto" [(ngModel)]="mant.repuesto" placeholder="Marca o referencia" list="l-repuestos" autocomplete="off">
 
-        <label for="m-costo">Costo (USD)</label>
+        <div class="par">
+          <div>
+            <label for="m-taller">Taller o mecánico</label>
+            <input id="m-taller" name="taller" [(ngModel)]="mant.taller" maxlength="120" list="l-talleres" autocomplete="off">
+          </div>
+          <div>
+            <label for="m-prov">Dónde compró el repuesto</label>
+            <input id="m-prov" name="proveedor" [(ngModel)]="mant.proveedor" maxlength="120" list="l-proveedores" autocomplete="off">
+          </div>
+        </div>
+        <datalist id="l-repuestos">@for (x of sugerencias().repuestos; track x) { <option [value]="x"></option> }</datalist>
+        <datalist id="l-talleres">@for (x of sugerencias().talleres; track x) { <option [value]="x"></option> }</datalist>
+        <datalist id="l-proveedores">@for (x of sugerencias().proveedores; track x) { <option [value]="x"></option> }</datalist>
+
+        <label for="m-costo">Costo total (USD)</label>
         <input id="m-costo" name="costo" type="number" min="0" step="0.01" [(ngModel)]="mant.costo">
 
         <p class="muted chico">
           Se guarda con el kilometraje actual del bus ({{ b.kmTotal | number: '1.0-0' }} km).
-          Si cambió una pieza, su contador vuelve a cero y los km que duró se usan para afinar el modelo.
+          Si cambió una pieza, su contador vuelve a cero.
+          Elija la parte exacta si puede; "sistema completo" reinicia todas.
         </p>
         @if (aviso()) {
           <p class="ok" role="status">{{ aviso() }}</p>
@@ -276,30 +197,30 @@
         </div>
       }
       <div class="tabla">
-        <table>
+        <table class="t-movil">
           <thead>
             <tr><th>Fecha</th><th>Tipo</th><th>Pieza</th><th>Qué se hizo</th><th>Repuesto</th><th class="num">Km del bus</th><th class="num">Duró la pieza</th><th class="num">Costo</th><th>Registró</th></tr>
           </thead>
           <tbody>
             @for (m of b.mantenimientos; track m.id) {
               <tr>
-                <td>{{ m.fecha | date: 'd MMM y' }}</td>
-                <td><span class="tipo" [class.corr]="m.tipo === 'CORRECTIVO'">{{ m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}</span></td>
-                <td>{{ m.pieza?.nombre || '—' }}</td>
-                <td>{{ m.descripcion }}</td>
-                <td>{{ m.repuesto || '—' }}</td>
-                <td class="num">{{ m.kmBus | number: '1.0-0' }}</td>
-                <td class="num">{{ m.kmPieza != null ? (m.kmPieza | number: '1.0-0') + ' km' : '—' }}</td>
-                <td class="num">{{ num(m.costo) | currency: 'USD' }}</td>
-                <td>{{ m.registradoPor.nombre }}</td>
+                <td data-l="Fecha">{{ m.fecha | date: 'd MMM y' }}</td>
+                <td data-l="Tipo"><span class="tipo" [class.corr]="m.tipo === 'CORRECTIVO'">{{ m.tipo === 'CORRECTIVO' ? 'Correctivo' : 'Preventivo' }}</span></td>
+                <td data-l="Pieza" [class.nada]="!m.pieza">{{ m.pieza?.nombre || '—' }}</td>
+                <td class="prin">{{ m.descripcion }} @if (m.taller) { <small class="sub">{{ m.taller }}</small> }</td>
+                <td data-l="Repuesto" [class.nada]="!m.repuesto && !m.proveedor">{{ m.repuesto || '—' }} @if (m.proveedor) { <small class="sub">{{ m.proveedor }}</small> }</td>
+                <td class="num" data-l="Km del bus">{{ m.kmBus | number: '1.0-0' }}</td>
+                <td class="num" data-l="Duró" [class.nada]="m.kmPieza == null">{{ m.kmPieza != null ? (m.kmPieza | number: '1.0-0') + ' km' : '—' }}</td>
+                <td class="num monto">{{ num(m.costo) | currency: 'USD' }}</td>
+                <td data-l="Registró">{{ m.registradoPor.nombre }}</td>
               </tr>
             }
           </tbody>
           @if (resumenTaller(); as r) {
             <tfoot>
-              <tr><td colspan="7">Subtotal preventivos</td><td class="num">{{ r.gastoPrev | currency: 'USD' }}</td><td></td></tr>
-              <tr><td colspan="7">Subtotal correctivos</td><td class="num">{{ r.gastoCorr | currency: 'USD' }}</td><td></td></tr>
-              <tr class="total"><td colspan="7">Total</td><td class="num">{{ r.gasto | currency: 'USD' }}</td><td></td></tr>
+              <tr><td colspan="7">Subtotal preventivos</td><td class="num">{{ r.gastoPrev | currency: 'USD' }}</td><td class="nada"></td></tr>
+              <tr><td colspan="7">Subtotal correctivos</td><td class="num">{{ r.gastoCorr | currency: 'USD' }}</td><td class="nada"></td></tr>
+              <tr class="total"><td colspan="7">Total</td><td class="num">{{ r.gasto | currency: 'USD' }}</td><td class="nada"></td></tr>
             </tfoot>
           }
         </table>
@@ -313,7 +234,7 @@
       <p class="muted">Ningún chofer ha manejado este bus con la app todavía.</p>
     } @else {
       <div class="tabla">
-        <table>
+        <table class="t-movil">
           <thead>
             <tr>
               <th>Chofer</th>
@@ -328,8 +249,8 @@
           <tbody>
             @for (t of b.turnos; track t.id) {
               <tr>
-                <td><b>{{ t.chofer.nombre }}</b></td>
-                <td>
+                <td class="prin"><b>{{ t.chofer.nombre }}</b></td>
+                <td data-l="Horario">
                   {{ t.inicio | date: 'd MMM, HH:mm' }}
                   @if (t.fin) {
                     a {{ t.fin | date: 'HH:mm' }}
@@ -337,7 +258,7 @@
                     <span class="muted">· en curso</span>
                   }
                 </td>
-                <td>
+                <td data-l="Turno" [class.nada]="!t.hojaRuta">
                   @if (t.hojaRuta) {
                     {{ t.hojaRuta.ruta }}
                     <small class="sub">
@@ -348,10 +269,10 @@
                     <span class="muted">—</span>
                   }
                 </td>
-                <td>{{ t.kmRecorridos | number: '1.1-1' }}</td>
-                <td>{{ t.odometroInicio != null ? (t.odometroInicio | number: '1.0-1') : '—' }}</td>
-                <td>{{ t.odometroFin != null ? (t.odometroFin | number: '1.0-1') : (t.fin ? '—' : 'En curso') }}</td>
-                <td>
+                <td data-l="GPS (km)">{{ t.kmRecorridos | number: '1.1-1' }}</td>
+                <td data-l="Odóm. inicio">{{ t.odometroInicio != null ? (t.odometroInicio | number: '1.0-1') : '—' }}</td>
+                <td data-l="Odóm. fin">{{ t.odometroFin != null ? (t.odometroFin | number: '1.0-1') : (t.fin ? '—' : 'En curso') }}</td>
+                <td data-l="Diferencia" [class.nada]="t.kmDiferencia == null">
                   @if (t.kmDiferencia != null) {
                     <b [style.color]="(t.kmDiferencia > 5 || t.kmDiferencia < -5) ? '#b45309' : '#166534'">
                       {{ t.kmDiferencia | number: '1.1-1' }} km
@@ -371,3 +292,26 @@
 } @else if (!error()) {
   <p class="muted">Cargando…</p>
 }
+
+<ng-template #uso let-x>
+  @if (editandoPieza() === x.piezaId) {
+    <form class="editar" (ngSubmit)="guardarPieza(x)">
+      <input [id]="'km' + x.piezaId" name="km" type="number" min="0" [(ngModel)]="kmEdicion" aria-label="Km desde el último cambio">
+      <button class="btn chico" type="submit">Guardar</button>
+      <button class="link" type="button" (click)="editandoPieza.set(null)">Cancelar</button>
+    </form>
+  } @else {
+    {{ x.kmUso | number: '1.0-0' }} km
+    <button class="link" type="button" (click)="editarPieza(x)">Corregir</button>
+  }
+</ng-template>
+
+<ng-template #cuando let-x>
+  @if (x.kmRestantes <= 0) {
+    Revisar antes del próximo turno
+  } @else if (x.diasRestantes != null) {
+    Revisar en unos {{ x.diasRestantes | number: '1.0-0' }} días ({{ aprox(x.kmRestantes) | number: '1.0-0' }} km)
+  } @else {
+    Revisar en unos {{ aprox(x.kmRestantes) | number: '1.0-0' }} km
+  }
+</ng-template>

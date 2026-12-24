@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import {
-  Chofer, DetalleBus, FiltrosHistorial, HistorialTaller, HojaRuta, LecturaFoto, ModeloPieza, Pieza, PlanResumen, Reporte, ResumenFlota, SemanaHojas, TipoMantenimiento,
+  Chofer, DetalleBus, DuracionPieza, FiltrosHistorial, HistorialTaller, HojaRuta, LecturaFoto, ModeloPieza, Pieza, PlanResumen, Reporte, ResumenFlota, SemanaHojas, Sugerencias, TipoMantenimiento,
 } from './modelos';
 
 const API = environment.apiUrl + '/admin';
@@ -30,7 +30,7 @@ export class ApiService {
     return this.http.post<{ id: number }>(`${API}/buses`, datos);
   }
 
-  editarBus(id: number, datos: { codigo?: string; placa?: string; linea?: string; activo?: boolean }) {
+  editarBus(id: number, datos: { codigo?: string; placa?: string; linea?: string; kmTotal?: number; activo?: boolean }) {
     return this.http.patch(`${API}/buses/${id}`, datos);
   }
 
@@ -61,12 +61,13 @@ export class ApiService {
   }
 
   crearMantenimiento(datos: {
-    busId: number; piezaId?: number; tipo: TipoMantenimiento; descripcion: string; repuesto?: string; costo: number;
+    busId: number; piezaId?: number; tipo: TipoMantenimiento; descripcion: string; repuesto?: string;
+    taller?: string; proveedor?: string; costo: number;
   }) {
     return this.http.post(`${API}/mantenimientos`, datos);
   }
 
-  // ---------- Historial de taller y modelo ----------
+  // ---------- Historial de taller y duración de piezas ----------
 
   historial(f: FiltrosHistorial = {}) {
     let params = new HttpParams();
@@ -74,6 +75,16 @@ export class ApiService {
     return this.http.get<HistorialTaller>(`${API}/mantenimientos`, { params });
   }
 
+  /** Repuestos, talleres y proveedores ya usados en la flota. */
+  sugerencias() {
+    return this.http.get<Sugerencias>(`${API}/mantenimientos/sugerencias`);
+  }
+
+  duracion() {
+    return this.http.get<DuracionPieza[]>(`${API}/duracion`);
+  }
+
+  /** Vista técnica del equipo (apagada para clientes). */
   modelo() {
     return this.http.get<ModeloPieza[]>(`${API}/modelo`);
   }
