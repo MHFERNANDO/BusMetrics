@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { HojaRuta, Prisma } from '@prisma/client';
 import { UsuarioSesion } from '../common/decoradores';
+import { AvisosService } from '../avisos/avisos.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { aFecha, aTexto, FORMATO_DIA, hoyEc, sumarDias } from './fechas';
 import { GuardarHojasDto, HojaDto } from './hojas.dto';
@@ -43,7 +44,7 @@ function vista(h: HojaRuta) {
 
 @Injectable()
 export class HojasService {
-  constructor(private prisma: PrismaService, private lector: LectorFotoService) {}
+  constructor(private prisma: PrismaService, private lector: LectorFotoService, private avisos?: AvisosService) {}
 
   private async busDeEmpresa(empresaId: number, busId: number) {
     const bus = await this.prisma.bus.findFirst({ where: { id: busId, empresaId } });
@@ -107,10 +108,21 @@ export class HojasService {
   }
 
   async asignarChofer(empresaId: number, hojaId: number, choferId: number | null) {
-    const hoja = await this.prisma.hojaRuta.findFirst({ where: { id: hojaId, bus: { empresaId } } });
+    const hoja = await this.prisma.hojaRuta.findFirst({ where: { id: hojaId, bus: { empresaId } }, include: { bus: true } });
     if (!hoja) throw new NotFoundException('No encontramos ese turno');
     await this.validarChofer(empresaId, choferId);
-    return vista(await this.prisma.hojaRuta.update({ where: { id: hojaId }, data: { choferId } }));
+    const { bus, ...antes } = hoja;
+    const nueva = await this.prisma.hojaRuta.update({ where: { id: hojaId }, data: { choferId } });
+    const dia = aTexto(nueva.fecha);
+    // Le avisa al conductor que recibe el turno, si el día no pasó
+    if (choferId && choferId !== antes.choferId && dia >= hoyEc() && !nueva.descansa) {
+      const cuando = dia === hoyEc() ? 'hoy' : dia === sumarDias(hoyEc(), 1) ? 'mañana'
+        : `el ${new Intl.DateTimeFormat('es-EC', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(nueva.fecha)}`;
+      void this.avisos?.notificar([choferId], {
+        tipo: 'TURNO', titulo: `Le asignaron el ${bus.codigo} para ${cuando}`, cuerpo: `Ruta: ${nueva.ruta}.`, ruta: '/bus',
+      });
+    }
+    return vista(nueva);
   }
 
   async eliminar(empresaId: number, hojaId: number) {

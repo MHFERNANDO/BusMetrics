@@ -15,6 +15,8 @@ export const routes: Routes = [
   { path: 'bus', canActivate: [soloChofer], loadComponent: () => import('./chofer/paginas/elegir-bus/elegir-bus.page').then((m) => m.ElegirBusPage) },
   { path: 'turno', canActivate: [soloChofer], loadComponent: () => import('./chofer/paginas/turno/turno.page').then((m) => m.TurnoPage) },
 
+  { path: 'avisos', canActivate: [soloChofer], loadComponent: () => import('./chofer/paginas/avisos/avisos.page').then((m) => m.AvisosChoferPage) },
+
   // Propietario
   {
     path: 'panel',
@@ -31,6 +33,7 @@ export const routes: Routes = [
       { path: 'modelo', redirectTo: 'duracion' },
       ...rutasTecnicas,
       { path: 'reportes', loadComponent: () => import('./panel/paginas/reportes/reportes.component').then((m) => m.ReportesComponent) },
+      { path: 'avisos', loadComponent: () => import('./compartido/avisos/lista-avisos.component').then((m) => m.ListaAvisosComponent) },
       { path: 'choferes', loadComponent: () => import('./panel/paginas/choferes/choferes.component').then((m) => m.ChoferesComponent) },
       { path: 'plan', loadComponent: () => import('./panel/paginas/plan/plan.component').then((m) => m.PlanComponent) },
     ],

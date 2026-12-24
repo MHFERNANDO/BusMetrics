@@ -130,18 +130,23 @@ Cada corrida agrega otro bus (`SIM-01`, `SIM-02`…) con los cambios de cada pie
 
 ## Probar la app en un celular real
 
-1. Celular y computadora en la misma red wifi.
-2. Averigüen la IP de la computadora (`ip a` en Linux, `ipconfig` en Windows), por ejemplo `192.168.1.20`.
-3. En `app/src/environments/environment.celular.ts` pongan esa IP en `apiUrl`. Para la opción del navegador (paso 5), cámbienla en `environment.ts`.
-4. En `backend/.env` agreguen `http://192.168.1.20:8100` a `CORS_ORIGINS`.
-5. Opción rápida, en el navegador del celular: `npm run start:red` y abran `http://192.168.1.20:8100`. El GPS del navegador solo funciona con https o en localhost, así que para el GPS real usen el APK.
-6. APK:
-   ```bash
-   cd app
-   npx cap add android      # solo la primera vez
-   npm run android:local    # usa environment.celular.ts, sincroniza y abre Android Studio
-   ```
-   En Android Studio, conecten el celular y denle a Run. `npm run android` hace lo mismo pero apunta al servidor publicado (`environment.prod.ts`), que todavía no existe.
+1. Instalen Android Studio y activen la *Depuración por USB* en el celular.
+2. Celular y computadora en la misma red wifi, y el backend prendido.
+3. `bash celular.sh`: detecta la IP de la computadora, compila la app, la pasa al proyecto de Android y abre Android Studio.
+4. En Android Studio elijan el celular y denle a **Run**.
+
+Para probar rápido sin APK: `npm run start:red` dentro de `app` y abran `http://SU_IP:8100` en el celular (cambien `apiUrl` en `environment.ts` y agreguen esa dirección a `CORS_ORIGINS`). Ahí el GPS no funciona, porque el navegador lo exige con https.
+
+`npm run android` hace lo mismo pero apunta al servidor publicado (`environment.prod.ts`), que todavía no existe.
+
+## Notificaciones
+
+- **Propietario:** un conductor reportó una falla (una vez por hora por el mismo síntoma), un bus empeoró a preventivo o a taller, o faltan turnos para mañana. **Conductor:** le asignaron un turno, y cada noche su turno del día siguiente.
+- Los avisos quedan en la **campanita** y, con Firebase configurado, llegan al celular con la app cerrada. El servidor revisa los buses cada 10 minutos y manda los recordatorios entre las 19:00 y las 22:00.
+- **Configurar Firebase** (una vez): crear un proyecto en https://console.firebase.google.com, agregar una app de Android con el paquete `ec.busmetrics.chofer` y descargar:
+  1. `google-services.json` → `app/android/app/google-services.json`
+  2. Configuración del proyecto → Cuentas de servicio → *Generar nueva clave privada* → guardarla como `backend/firebase-clave.json`. **Es secreta: git la ignora, no la compartan.**
+- Después: reiniciar el backend, `bash celular.sh` y **Run**. En la app, *Avisos → Enviar una de prueba*.
 
 ## El método no se muestra a los clientes
 
@@ -237,5 +242,5 @@ Cada consulta del admin se filtra por su `empresaId`, así que una cooperativa n
 - **Parámetros del modelo:** son provisionales (ver tabla arriba).
 - **Despliegue:** falta elegir dónde publicar el backend y la base de datos, y poner las URLs reales en los `environment.prod.ts`.
 - **Límites de intentos:** el login (10 fallos cada 15 min), el registro y la lectura de fotos (30 al día por empresa) se cuentan en memoria. Si el backend queda detrás de un proxy, hay que configurar `trust proxy` para que use la IP real.
-- **Notificaciones** al dueño cuando un bus pasa a rojo (WhatsApp o push).
+- **Avisos por WhatsApp:** hoy llegan por la app; WhatsApp necesita una cuenta de empresa.
 - **Pagos:** el registro y *Mi plan* muestran la vista de pago, pero todavía no cobran.

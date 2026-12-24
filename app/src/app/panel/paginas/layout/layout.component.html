@@ -1,6 +1,7 @@
 <header class="barra-movil">
   <a routerLink="/panel/flota" aria-label="Ir a la flota"><img src="logo.svg" alt="BusMetrics" class="logo"></a>
   <span>{{ auth.usuario()?.empresa }}</span>
+  <bm-campana ruta="/panel/avisos" />
 </header>
 
 <ion-content class="bm-panel">
@@ -9,6 +10,7 @@
     <img src="logo.svg" alt="BusMetrics" class="logo">
     <p class="empresa">{{ auth.usuario()?.empresa }}</p>
     <nav>
+      <a routerLink="/panel/avisos" routerLinkActive="activo" class="con-numero">Avisos @if (avisos.sinLeer(); as n) { <b>{{ n }}</b> }</a>
       <a routerLink="/panel/flota" routerLinkActive="activo">Flota</a>
       <a routerLink="/panel/turnos" routerLinkActive="activo">Turnos de la cooperativa</a>
       <a routerLink="/panel/mantenimientos" routerLinkActive="activo">Historial de taller</a>

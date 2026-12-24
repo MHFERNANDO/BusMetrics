@@ -5,4 +5,6 @@
 export const environment = {
   apiUrl: 'http://192.168.1.20:3000/api',
   simulador: false,
+  // celular.sh lo enciende si existe android/app/google-services.json
+  push: false,
 };

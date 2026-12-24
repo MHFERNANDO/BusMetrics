@@ -32,6 +32,19 @@ enum TipoMantenimiento {
   CORRECTIVO
 }
 
+enum EstadoBus {
+  OPTIMO
+  PREVENTIVO
+  CRITICO
+}
+
+enum TipoAviso {
+  REPORTE
+  ESTADO_BUS
+  TURNO
+  PRUEBA
+}
+
 /// Cooperativa u operadora. Todo lo demás cuelga de una empresa (multi-cliente).
 model Empresa {
   id         Int        @id @default(autoincrement())
@@ -58,6 +71,8 @@ model Usuario {
   mantenimientos Mantenimiento[]
   busesPlanta    Bus[]           @relation("ChoferPlanta")
   hojasRuta      HojaRuta[]      @relation("HojaChofer")
+  avisos         Aviso[]
+  dispositivos   Dispositivo[]
   creadoEn       DateTime        @default(now())
 }
 
@@ -78,6 +93,8 @@ model Bus {
   choferPlantaId Int?
   choferPlanta   Usuario?        @relation("ChoferPlanta", fields: [choferPlantaId], references: [id])
   hojasRuta      HojaRuta[]
+  /// Último estado que ya se le avisó al propietario: solo se avisa cuando empeora.
+  estadoAvisado  EstadoBus       @default(OPTIMO)
   creadoEn       DateTime        @default(now())
 
   @@unique([empresaId, codigo])
@@ -230,4 +247,34 @@ model HojaRuta {
 
   @@unique([busId, fecha])
   @@index([choferId, fecha])
+}
+
+/// Aviso para un usuario. Se ve en la campanita y, si tiene la app, llega al celular.
+model Aviso {
+  id        Int       @id @default(autoincrement())
+  usuarioId Int
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tipo      TipoAviso
+  titulo    String
+  cuerpo    String
+  /// Pantalla de la app que se abre al tocarlo
+  ruta      String?
+  /// Identifica el hecho avisado, para no repetirlo
+  clave     String?
+  leido     Boolean   @default(false)
+  fecha     DateTime  @default(now())
+
+  @@unique([usuarioId, clave])
+  @@index([usuarioId, fecha])
+}
+
+/// Celular que recibe las notificaciones de un usuario (token de Firebase).
+model Dispositivo {
+  id            Int      @id @default(autoincrement())
+  token         String   @unique
+  usuarioId     Int
+  usuario       Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  actualizadoEn DateTime @updatedAt
+
+  @@index([usuarioId])
 }

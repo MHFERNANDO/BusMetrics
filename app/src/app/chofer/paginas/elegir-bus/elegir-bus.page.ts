@@ -2,13 +2,14 @@ import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar, ViewWillEnter } from '@ionic/angular/standalone';
 import { ApiService, mensajeError } from '../../core/api.service';
+import { CampanaComponent } from '../../../compartido/avisos/campana.component';
 import { AuthService } from '../../../compartido/auth.service';
 import { MisTurnos } from '../../core/modelos';
 import { MisTurnosComponent } from './mis-turnos.component';
 
 @Component({
   selector: 'bm-elegir-bus',
-  imports: [IonHeader, IonToolbar, IonContent, MisTurnosComponent],
+  imports: [IonHeader, IonToolbar, IonContent, MisTurnosComponent, CampanaComponent],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar class="bm-toolbar">
@@ -29,6 +30,7 @@ import { MisTurnosComponent } from './mis-turnos.component';
             </div>
           </div>
 
+          <bm-campana ruta="/avisos" class="campana" />
           <button type="button" class="btn-salir" (click)="auth.salir()">
             <span>Salir</span>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -64,6 +66,7 @@ import { MisTurnosComponent } from './mis-turnos.component';
     </ion-content>
   `,
   styles: `
+    .campana { margin-left: auto; margin-right: 6px; }
     :host {
       --bm-bg: #f1f5f9;
       --bm-navy-dark: #071122;

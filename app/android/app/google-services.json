@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1014873027147",
+    "project_id": "busmetrics-c0fcc",
+    "storage_bucket": "busmetrics-c0fcc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1014873027147:android:53569952d33530381953ce",
+        "android_client_info": {
+          "package_name": "ec.busmetrics.chofer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPzE_phz7OnfnQahaWU73q75KpELt5p-Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

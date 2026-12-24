@@ -1,11 +1,22 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { aFecha, hoyEc } from '../hojas/fechas';
+import { Sintoma } from '@prisma/client';
+import { AvisosService } from '../avisos/avisos.service';
+import { VigilanteService } from '../avisos/vigilante.service';
+import { RiesgoService } from '../riesgo/riesgo.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsuarioSesion } from '../common/decoradores';
 import { FinalizarTurnoDto, ReporteDto, SumarKmDto } from './chofer.dto';
 
 /** Un bus urbano no recorre más que esto en un turno; sirve para detectar lecturas mal escritas. */
 const KM_MAX_TURNO = 600;
+
+const REPORTE_TEXTO: Record<Sintoma, string> = {
+  VIBRACION_FRENOS: 'vibra al frenar',
+  FUGA_AIRE: 'fuga o ruido de aire',
+  FALLA_PUERTA: 'falla la puerta',
+  TODO_NORMAL: 'todo normal',
+};
 
 const conBus = {
   bus: { select: { id: true, codigo: true, linea: true, kmTotal: true } },
@@ -30,7 +41,12 @@ export function retrasoMinutos(fechaHoja: Date, horaProgramada: string | undefin
 
 @Injectable()
 export class ChoferService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private riesgo: RiesgoService,
+    private avisos: AvisosService,
+    private vigilante: VigilanteService,
+  ) {}
 
   buses(u: UsuarioSesion) {
     return this.prisma.bus.findMany({
@@ -137,7 +153,7 @@ export class ChoferService {
       nuevoKmTotal = dto.odometroFin;
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const cerrado = await this.prisma.$transaction(async (tx) => {
       const turnoCerrado = await tx.turno.update({
         where: { id: turnoId },
         data: {
@@ -157,13 +173,43 @@ export class ChoferService {
 
       return turnoCerrado;
     });
+    // Los km del turno pudieron cambiar el estado del bus. No se hace esperar al conductor.
+    void this.salud(turno.busId)
+      .then((s) => this.vigilante.revisarBus(u.empresaId, s))
+      .catch(() => {});
+    return cerrado;
   }
 
   async reportar(u: UsuarioSesion, dto: ReporteDto) {
     const turno = await this.turnoAbierto(u);
     const bus = await this.prisma.bus.findUniqueOrThrow({ where: { id: turno.busId } });
-    return this.prisma.reporte.create({
+    const reporte = await this.prisma.reporte.create({
       data: { busId: bus.id, choferId: u.id, turnoId: turno.id, sintoma: dto.sintoma, kmBus: bus.kmTotal },
+    });
+    if (dto.sintoma !== 'TODO_NORMAL') void this.avisarReporte(u, reporte.id, bus.id, dto.sintoma).catch(() => {});
+    return reporte;
+  }
+
+  private async salud(busId: number) {
+    return this.riesgo.salud(await this.prisma.bus.findUniqueOrThrow({ where: { id: busId }, include: RiesgoService.include }));
+  }
+
+  /** Un solo aviso por reporte, con el riesgo ya actualizado. */
+  private async avisarReporte(u: UsuarioSesion, reporteId: number, busId: number, sintoma: Sintoma) {
+    // Si el conductor toca el botón varias veces, se avisa una sola vez por hora
+    const repetido = await this.prisma.reporte.count({
+      where: { busId, sintoma, atendido: false, id: { lt: reporteId }, fecha: { gte: new Date(Date.now() - 3_600_000) } },
+    });
+    if (repetido) return;
+    const s = await this.salud(busId);
+    const critico = s.estado === 'CRITICO';
+    // Este aviso ya cuenta el cambio de estado; se anota para que el vigilante no lo repita
+    await this.prisma.bus.update({ where: { id: busId }, data: { estadoAvisado: s.estado } });
+    await this.avisos.notificarPropietarios(u.empresaId, {
+      tipo: 'REPORTE',
+      titulo: `${s.codigo}: ${REPORTE_TEXTO[sintoma]}`,
+      cuerpo: `Lo reportó ${u.nombre}. ${critico ? 'Revíselo antes del próximo turno' : 'Mírelo en cuanto pueda'}: riesgo del ${Math.round(s.riesgoMax * 100)} %.`,
+      ruta: `/panel/buses/${busId}`,
     });
   }
 }

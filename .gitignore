@@ -13,3 +13,8 @@ app/android/app/build/
 app/android/.gradle/
 app/android/local.properties
 *.tsbuildinfo
+# Claves de Firebase
+backend/firebase-clave*.json
+backend/*firebase-adminsdk*.json
+# Configuración local de Android Studio
+app/android/.idea/
