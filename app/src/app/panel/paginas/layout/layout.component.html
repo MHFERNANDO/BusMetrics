@@ -19,6 +19,7 @@
       <a routerLink="/panel/choferes" routerLinkActive="activo">Choferes</a>
       <a routerLink="/panel/buses/nuevo" routerLinkActive="activo">Agregar bus</a>
       <a routerLink="/panel/plan" routerLinkActive="activo">Mi plan</a>
+      <a routerLink="/panel/tutorial" routerLinkActive="activo">Tutorial</a>
     </nav>
     <div class="pie">
       <p>{{ auth.usuario()?.nombre }}</p>
@@ -39,6 +40,7 @@
     <a routerLink="/panel/choferes" routerLinkActive="activo" (click)="mas.set(false)">Choferes</a>
     <a routerLink="/panel/buses/nuevo" routerLinkActive="activo" (click)="mas.set(false)">Agregar bus</a>
     <a routerLink="/panel/plan" routerLinkActive="activo" (click)="mas.set(false)">Mi plan</a>
+    <a routerLink="/panel/tutorial" routerLinkActive="activo" (click)="mas.set(false)">Tutorial</a>
     <button type="button" (click)="auth.salir()">Cerrar sesión <small>{{ auth.usuario()?.nombre }}</small></button>
   </div>
 }

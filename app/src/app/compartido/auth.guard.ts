@@ -14,6 +14,9 @@ function soloRol(rol: Rol): CanActivateFn {
 export const soloAdmin = soloRol('ADMIN');
 export const soloChofer = soloRol('CHOFER');
 
+/** Cualquier usuario que haya iniciado sesión. */
+export const conSesion: CanActivateFn = () => (inject(AuthService).usuario() ? true : inject(Router).parseUrl('/login'));
+
 /** Login y registro: si ya hay sesión, va directo a su pantalla. */
 export const soloInvitado: CanActivateFn = () => {
   const auth = inject(AuthService);

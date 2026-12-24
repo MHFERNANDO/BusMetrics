@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar, ViewWillEnter } from '@ionic/angular/standalone';
 import { ApiService, mensajeError } from '../../core/api.service';
 import { CampanaComponent } from '../../../compartido/avisos/campana.component';
@@ -9,7 +9,7 @@ import { MisTurnosComponent } from './mis-turnos.component';
 
 @Component({
   selector: 'bm-elegir-bus',
-  imports: [IonHeader, IonToolbar, IonContent, MisTurnosComponent, CampanaComponent],
+  imports: [IonHeader, IonToolbar, IonContent, MisTurnosComponent, CampanaComponent, RouterLink],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar class="bm-toolbar">
@@ -62,10 +62,12 @@ import { MisTurnosComponent } from './mis-turnos.component';
         } @else {
           <bm-mis-turnos [datos]="misTurnos()" [ocupado]="iniciando()" (empezar)="empezar($event)" (actualizar)="cargar()" />
         }
+        <a routerLink="/ayuda" class="ver-tutorial">Tutorial: cómo usar la app</a>
       </div>
     </ion-content>
   `,
   styles: `
+    .ver-tutorial { display: flex; align-items: center; justify-content: center; min-height: 50px; margin-top: 18px; border-radius: 14px; background: #e4ecf7; color: #0f2242; font-weight: 600; text-decoration: none; }
     .campana { margin-left: auto; margin-right: 6px; }
     :host {
       --bm-bg: #f1f5f9;

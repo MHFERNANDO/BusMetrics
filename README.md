@@ -139,6 +139,14 @@ Para probar rápido sin APK: `npm run start:red` dentro de `app` y abran `http:/
 
 `npm run android` hace lo mismo pero apunta al servidor publicado (`environment.prod.ts`), que todavía no existe.
 
+## Tutorial interactivo
+
+La primera vez que alguien entra en un celular sale un tutorial de práctica, distinto para el propietario y el conductor (`app/src/app/compartido/tutorial`). No toca datos reales.
+
+Luego, la primera vez que entra en cada pantalla, una guía señala los botones de verdad y explica cómo se hace cada cosa (`app/src/app/compartido/guia`). Los textos están en `guias.ts`. Cada paso apunta a un elemento con un selector CSS: si cambian esa clase o ese id, cámbienlo también ahí, porque un paso cuyo elemento no aparece se omite sin avisar.
+
+Todo queda en *Más → Tutorial* (propietario) y al final de la pantalla de turnos (conductor), ordenado por lo que la persona quiere hacer. Para verlo como si fuera la primera vez, borren `bm-tutorial-…` y `bm-guias-…` del almacenamiento del navegador o reinstalen la app.
+
 ## Notificaciones
 
 - **Propietario:** un conductor reportó una falla (una vez por hora por el mismo síntoma), un bus empeoró a preventivo o a taller, o faltan turnos para mañana. **Conductor:** le asignaron un turno, y cada noche su turno del día siguiente.

@@ -1,0 +1,189 @@
+<ion-content class="tuto" [scrollY]="true">
+  <div class="marco" [class.portada]="paso().id === 'intro' || paso().id === 'fin'">
+    <header>
+      @if (indice() > 0) {
+        <button type="button" class="texto" (click)="atras()">← Atrás</button>
+      } @else { <span></span> }
+      @if (paso().id !== 'intro' && paso().id !== 'fin') {
+        <div class="avance" role="img" [attr.aria-label]="'Paso ' + indice() + ' de ' + practica().length">
+          @for (p of practica(); track p.id; let i = $index) {
+            <i [class.lleno]="i + 1 < indice() || (i + 1 === indice() && hecho())" [class.actual]="i + 1 === indice()"></i>
+          }
+        </div>
+      }
+      @if (paso().id !== 'fin') {
+        <button type="button" class="texto" (click)="salir()">Saltar</button>
+      } @else { <span></span> }
+    </header>
+
+    <main>
+      @if (paso().id === 'intro') {
+        <!-- Animación de entrada: el bus llega y frena -->
+        <div class="escena" aria-hidden="true">
+          <div class="sol"></div>
+          <div class="cerros"></div>
+          <div class="bus-llega"><ng-container [ngTemplateOutlet]="bus" /></div>
+          <div class="via"></div>
+        </div>
+      }
+
+      <div class="textos">
+        <h1 #titulo tabindex="-1">{{ paso().titulo }}</h1>
+        <p>{{ paso().texto }}</p>
+      </div>
+
+      @switch (paso().id) {
+        <!-- ============ Propietario ============ -->
+        @case ('aviso') {
+          <div class="celular bloqueado">
+            <p class="hora">6:58</p>
+            <button type="button" class="notif" [class.pulso]="!hecho()" [class.tocada]="hecho()" (click)="bien()">
+              <small>BusMetrics · ahora</small>
+              <b>BUS-01: vibra al frenar</b>
+              <span>Lo reportó Luis. Revíselo antes del próximo turno.</span>
+            </button>
+          </div>
+        }
+        @case ('flota') {
+          <div class="celular" [class.sacude-a]="sacudida() % 2 === 1" [class.sacude-b]="sacudida() > 0 && sacudida() % 2 === 0">
+            <p class="barra-t">Flota</p>
+            <button type="button" class="fila" (click)="mal('Ese va bien. Busque el que está en rojo.')"><i class="luz verde"></i><b>BUS-02</b><span>8 %</span><em><u class="verde" style="width: 8%"></u></em></button>
+            <button type="button" class="fila" [class.pulso]="pista() && !hecho()" [class.elegido]="hecho()" (click)="bien()"><i class="luz rojo"></i><b>BUS-01</b><span>74 %</span><em><u class="rojo" style="width: 74%"></u></em></button>
+            <button type="button" class="fila" (click)="mal('Ese puede seguir: solo programe una revisión.')"><i class="luz amarillo"></i><b>BUS-03</b><span>42 %</span><em><u class="amarillo" style="width: 42%"></u></em></button>
+          </div>
+        }
+        @case ('arreglo') {
+          <div class="celular">
+            <p class="barra-t">BUS-01</p>
+            <div class="pieza">
+              <div class="pieza-t"><b>Frenos y zapatas</b><strong [class.verde-t]="hecho()">{{ hecho() ? 0 : 74 }} %</strong></div>
+              <em><u [class.rojo]="!hecho()" [class.verde]="hecho()" [style.width.%]="hecho() ? 2 : 74"></u></em>
+              <p>{{ hecho() ? 'Revisar en unos 18.000 km' : 'Revisar antes del próximo turno' }}</p>
+            </div>
+            @if (!hecho()) {
+              <button type="button" class="boton pulso" (click)="bien()">Registrar cambio de zapatas</button>
+            } @else {
+              <p class="sello"><span aria-hidden="true">✓</span> Mantenimiento guardado</p>
+            }
+          </div>
+        }
+        @case ('mes') {
+          <div class="celular">
+            <p class="barra-t">Taller</p>
+            <button type="button" class="mes" [class.pulso]="!hecho()" [class.abierto]="hecho()" [attr.aria-expanded]="hecho()" (click)="bien()"><i aria-hidden="true">▸</i><b>Diciembre</b><span>$330</span></button>
+            @if (hecho()) {
+              <ul class="gastos">
+                <li><span>Cambio de zapatas<small>BUS-01 · Taller San José</small></span><b>$220</b></li>
+                <li><span>Aceite y filtro<small>BUS-02 · Taller San José</small></span><b>$74</b></li>
+                <li><span>Engrase general<small>BUS-03 · Frenos Austral</small></span><b>$36</b></li>
+              </ul>
+            }
+            <button type="button" class="mes" (click)="mal('Pruebe con diciembre, el de arriba.')"><i aria-hidden="true">▸</i><b>Noviembre</b><span>$132</span></button>
+          </div>
+        }
+
+        <!-- ============ Conductor ============ -->
+        @case ('empezar') {
+          <div class="celular">
+            <p class="barra-t">Tu turno de hoy</p>
+            <div class="turno">
+              <b>BUS-01</b><span>Ricaurte – Baños</span>
+              <p>Primera salida: <b>6:57</b></p>
+            </div>
+            @if (!hecho()) {
+              <button type="button" class="boton pulso" (click)="bien()">Empezar turno en BUS-01</button>
+            } @else {
+              <p class="sello"><span aria-hidden="true">✓</span> En ruta</p>
+            }
+          </div>
+        }
+        @case ('manejar') {
+          <div class="celular noche">
+            <p class="km"><b>{{ avance() * 0.12 | number: '1.1-1' }}</b> km</p>
+            <p class="km-t">contados por el GPS</p>
+            <div class="ruta" [style.--p]="avance()">
+              <div class="linea"><i></i></div>
+              <span class="parada" style="left: 0"></span><span class="parada" style="left: 50%"></span><span class="parada fin" [class.llego]="hecho()" style="left: 100%"></span>
+              <div class="bus-ruta" [class.quieto]="avance() > 0" aria-hidden="true"><ng-container [ngTemplateOutlet]="bus" /></div>
+              <input type="range" min="0" max="100" step="1" [value]="avance()" [disabled]="hecho()" (input)="mover($any($event.target).value)" aria-label="Arrastra el bus hasta la última parada">
+            </div>
+            <div class="nombres"><span>Ricaurte</span><span>Terminal</span><span>Baños</span></div>
+          </div>
+        }
+        @case ('reportar') {
+          <div class="celular" [class.sacude-a]="sacudida() % 2 === 1" [class.sacude-b]="sacudida() > 0 && sacudida() % 2 === 0">
+            @if (hecho()) {
+              <div class="notif llegada"><small>Celular del dueño · ahora</small><b>BUS-01: vibra al frenar</b><span>Lo reportó {{ auth.usuario()?.nombre }}.</span></div>
+            } @else {
+              <p class="barra-t">¿Cómo va el bus?</p>
+            }
+            <div class="reportes">
+              <button type="button" [class.pulso]="pista() && !hecho()" [class.elegido]="hecho()" (click)="bien()">Vibra al frenar</button>
+              <button type="button" (click)="mal('Ese es para el aire. Busca el de los frenos.')">Fuga o ruido de aire</button>
+              <button type="button" (click)="mal('Ese es para la puerta. Busca el de los frenos.')">Falla la puerta</button>
+              <button type="button" class="ok" (click)="mal('Esta vez no todo va bien: el bus vibra.')">Todo bien</button>
+            </div>
+          </div>
+        }
+        @case ('cerrar') {
+          <div class="celular" [class.sacude-a]="sacudida() % 2 === 1" [class.sacude-b]="sacudida() > 0 && sacudida() % 2 === 0">
+            <div class="tablero" aria-label="El tablero del bus marca 14512 kilómetros">
+              @for (d of ['1', '4', '5', '1', '2']; track $index) { <span aria-hidden="true">{{ d }}</span> }
+              <small aria-hidden="true">km</small>
+            </div>
+            @if (!hecho()) {
+              <form (submit)="$event.preventDefault(); cerrarTurno()">
+                <label for="t-km">Kilómetros del tablero</label>
+                <input id="t-km" type="text" inputmode="numeric" autocomplete="off" maxlength="7" [value]="tablero()" (input)="tablero.set($any($event.target).value)">
+                <button type="submit" class="boton">Terminar turno</button>
+              </form>
+            } @else {
+              <p class="sello"><span aria-hidden="true">✓</span> Turno terminado: 12 km</p>
+            }
+          </div>
+        }
+
+        @case ('fin') {
+          <div class="escena fin-escena" aria-hidden="true">
+            <div class="sol"></div><div class="cerros"></div>
+            <div class="bus-sale"><ng-container [ngTemplateOutlet]="bus" /></div>
+            <div class="via anda"></div>
+          </div>
+        }
+      }
+
+      <p class="mensaje" role="status" [class.bien]="hecho()" [class.pista]="pista()">{{ hecho() ? paso().listo : pista() }}</p>
+    </main>
+
+    <footer>
+      @if (paso().id === 'intro') {
+        <button type="button" class="boton grande" (click)="siguiente()">Empezar</button>
+      } @else if (paso().id === 'fin') {
+        @if (esPropietario()) {
+          <button type="button" class="boton grande" (click)="salir()">Ver mi flota</button>
+          <button type="button" class="boton claro" (click)="salir('/panel/buses/nuevo')">Agregar un bus</button>
+          <button type="button" class="boton claro" (click)="salir('/panel/choferes')">Agregar un conductor</button>
+          <p class="nota">Puede repetir este tutorial cuando quiera desde el menú.</p>
+        } @else {
+          <button type="button" class="boton grande" (click)="salir()">Ver mis turnos</button>
+          <p class="nota">Puedes repetir este tutorial cuando quieras, desde tu pantalla de inicio.</p>
+        }
+      } @else if (hecho()) {
+        <button type="button" class="boton grande entra" (click)="siguiente()">Siguiente</button>
+      }
+    </footer>
+  </div>
+</ion-content>
+
+<ng-template #bus>
+  <svg viewBox="0 0 400 160" class="bus">
+    <rect x="10" y="14" width="372" height="112" rx="22" fill="#C8102E" />
+    <rect x="10" y="84" width="372" height="15" fill="#F5B82E" />
+    <g fill="#DCEBFA"><rect x="30" y="32" width="56" height="40" rx="8" /><rect x="98" y="32" width="56" height="40" rx="8" /><rect x="166" y="32" width="56" height="40" rx="8" /><rect x="234" y="32" width="50" height="40" rx="8" /><rect x="346" y="32" width="28" height="42" rx="7" /></g>
+    <rect x="296" y="32" width="40" height="80" rx="6" fill="#9d0c24" /><rect x="300" y="36" width="14" height="72" rx="3" fill="#DCEBFA" /><rect x="318" y="36" width="14" height="72" rx="3" fill="#DCEBFA" />
+    <rect x="372" y="104" width="10" height="10" rx="3" fill="#FFE7A8" />
+    @for (x of [95, 290]; track x) {
+      <g class="rueda" [style.transform-origin]="x + 'px 128px'"><circle [attr.cx]="x" cy="128" r="24" fill="#0B172D" stroke="#fff" stroke-width="3" /><circle [attr.cx]="x" cy="128" r="10" fill="#c9d3e6" /><path [attr.d]="'M' + (x - 8) + ' 128h16M' + x + ' 120v16'" stroke="#0B172D" stroke-width="3" /></g>
+    }
+  </svg>
+</ng-template>
